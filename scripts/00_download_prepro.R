@@ -10,15 +10,15 @@ library(arrow)
 
 source("./scripts/_lib.R")
 
-if(dir.exists("./data/")){
+if (dir.exists("./data/")) {
   "data directory already exists"
-}else{
+} else{
   dir.create("./data/")
 }
 
-if(dir.exists("./data/raw/")){
+if (dir.exists("./data/raw/")) {
   "data raw directory already exists"
-}else{
+} else{
   dir.create("./data/raw/")
 }
 
@@ -34,7 +34,11 @@ directory <- args[1]
 if (is.na(directory) || !dir.exists(directory)) {
   print("No directory provided, utilizing ./data/raw/")
   directory <- "./data/raw/"
-}else if(substr(start = stringr::str_length(directory), stop = stringr::str_length(directory), directory) != "/"){
+} else if (substr(
+  start = stringr::str_length(directory),
+  stop = stringr::str_length(directory),
+  directory
+) != "/") {
   directory <- paste0(directory, "/")
 }
 
@@ -76,12 +80,12 @@ rm("tcga_brca_matrix")
 brca_matrix <- merge(brca_matrix, genes, by = 0)
 
 brca_matrix <- brca_matrix %>%
-  dplyr::select(- c(Row.names))
+  dplyr::select(-c(Row.names))
 
 brca_matrix_fpkm <- merge(brca_matrix_fpkm, genes, by = 0)
 
 brca_matrix_fpkm <- brca_matrix_fpkm %>%
-  dplyr::select(- c(Row.names))
+  dplyr::select(-c(Row.names))
 
 # 1.4.2 Convert the dots to slashes
 
@@ -123,10 +127,13 @@ sample_type_full_mic <- substr(colnames(brca_microarray), 14, 16)
 
 # 1.5.3.1 Keep only counts that correspond to primary tumor
 
-brca_matrix <- brca_matrix[, sample_type_full == "01A" | colnames(brca_matrix) %in% "gene_name"]
-brca_matrix_fpkm <- brca_matrix_fpkm[, sample_type_full == "01A" | colnames(brca_matrix_fpkm) %in% "gene_name"]
+brca_matrix <- brca_matrix[, sample_type_full == "01A" |
+                             colnames(brca_matrix) %in% "gene_name"]
+brca_matrix_fpkm <- brca_matrix_fpkm[, sample_type_full == "01A" |
+                                       colnames(brca_matrix_fpkm) %in% "gene_name"]
 
-brca_microarray <- brca_microarray[, sample_type_full_mic == "01" | colnames(brca_microarray) %in% "sample"]
+brca_microarray <- brca_microarray[, sample_type_full_mic == "01" |
+                                     colnames(brca_microarray) %in% "sample"]
 
 # Deduplicate patients
 
@@ -145,26 +152,32 @@ counts_data_micro <- delet_dup_gen(brca_microarray, gene_col = "sample")
 
 # Shared genes and patients -----------------------------------------------
 
-rna_seq_shared <- counts_data_tcga[rownames(counts_data_tcga) %in% rownames(counts_data_micro), colnames(counts_data_tcga) %in% colnames(counts_data_micro)]
+rna_seq_shared <- counts_data_tcga[counts_data_tcga$gene_name %in% counts_data_micro$gene_name, colnames(counts_data_tcga) %in% colnames(counts_data_micro)]
 
-microarray_shared <- counts_data_micro[rownames(counts_data_micro) %in% rownames(counts_data_tcga), colnames(counts_data_micro) %in% colnames(counts_data_tcga)]
+microarray_shared <- counts_data_micro[counts_data_micro$gene_name %in% counts_data_tcga$gene_name, colnames(counts_data_micro) %in% colnames(counts_data_tcga)]
 
-fpkm_data_tcga_shared <- fpkm_data_tcga[rownames(fpkm_data_tcga) %in% rownames(rna_seq_shared), colnames(fpkm_data_tcga) %in% colnames(rna_seq_shared)]
+fpkm_data_tcga_shared <- fpkm_data_tcga[fpkm_data_tcga$gene_name %in% rna_seq_shared$gene_name, colnames(fpkm_data_tcga) %in% colnames(rna_seq_shared)]
 
-dim(microarray_shared) == dim(rna_seq_shared)
-dim(rna_seq_shared)  == dim(fpkm_data_tcga_shared)
 
-log_fpkm <- log1p(fpkm_data_tcga_shared)
+log_fpkm <- cbind(fpkm_data_tcga_shared$gene_name,
+                  log1p(fpkm_data_tcga_shared[, !colnames(fpkm_data_tcga_shared) %in% "gene_name"])) %>%
+  dplyr::rename("gene_name" = `fpkm_data_tcga_shared$gene_name`)
 
 # Independent normalization -----------------------------------------------
 
 
-dge <- DGEList(counts = rna_seq_shared)
+dge <- DGEList(counts = rna_seq_shared %>%
+                 column_to_rownames("gene_name"))
 dge <- calcNormFactors(dge, method = "TMM")
 
-cpms <- cpm(dge, log=TRUE)
+cpms <- cpm(dge, log = TRUE) %>%
+  as.data.frame() %>%
+  rownames_to_column("gene_name")
 
-vst_counts <- vst(as.matrix(rna_seq_shared))
+vst_counts <- vst(as.matrix(rna_seq_shared %>%
+                              column_to_rownames("gene_name"))) %>%
+  as.data.frame() %>%
+  rownames_to_column("gene_name")
 
 
 # Metadata ----------------------------------------------------------------
@@ -223,32 +236,58 @@ refined_data <-
 
 
 
-if(dir.exists("./data/output_data/")){
+if (dir.exists("./data/output_data/")) {
   "Output adata directory already exists"
-}else{
+} else{
   dir.create("./data/output_data/")
 }
 
 
-if(dir.exists("./results/")){
+if (dir.exists("./results/")) {
   "results directory already exists"
-}else{
+} else{
   dir.create("./results/")
 }
 
-if(dir.exists("./plots/")){
+if (dir.exists("./plots/")) {
   "plots directory already exists"
-}else{
+} else{
   dir.create("./plots/")
 }
 
 
+if (all(dim(microarray_shared) == dim(rna_seq_shared)) &
+    all(dim(rna_seq_shared)  == dim(fpkm_data_tcga_shared)) &
+    all(dim(fpkm_data_tcga_shared) == dim(cpms)) &
+    all(dim(cpms) == dim(log_fpkm)) &
+    all(dim(log_fpkm) == dim(vst_counts))) {
+  print("All databases same dimension")
+} else{
+  stop("not all databases have the same dimensions")
+}
+
+
+if (all(rna_seq_shared$gene_name %in% microarray_shared$gene_name) &
+    all(microarray_shared$gene_name %in% fpkm_data_tcga_shared$gene_name) &
+    all(fpkm_data_tcga_shared$gene_name %in% cpms$gene_name) &
+    all(cpms$gene_name %in% log_fpkm$gene_name) &
+    all(log_fpkm$gene_name %in% vst_counts$gene_name) &
+    all(vst_counts$gene_name %in% rna_seq_shared$gene_name)) {
+  print("All databases contain the same genes")
+} else{
+  stop("not all databases have the same genes")
+}
+
+
+
 write_parquet(rna_seq_shared, "./data/output_data/rnaSeq_raw.parquet")
 write_parquet(as.data.frame(cpms), "./data/output_data/cpms_TMM.parquet")
-write_parquet(as.data.frame(vst_counts), "./data/output_data/vst_counts.parquet")
+write_parquet(as.data.frame(vst_counts),
+              "./data/output_data/vst_counts.parquet")
 write_parquet(log_fpkm, "./data/output_data/log_fpkm.parquet")
 write_parquet(fpkm_data_tcga_shared, "./data/output_data/fpkm.parquet")
-write_parquet(microarray_shared, "./data/output_data/microarray_counts.parquet")
+write_parquet(microarray_shared,
+              "./data/output_data/microarray_counts.parquet")
 
 readr::write_tsv(refined_data, "./data/output_data/metadata.tsv")
 

@@ -44,8 +44,7 @@ delet_dup_gen <- function(obj,
     dplyr::ungroup() %>%
     filter(!variance == 0) %>%
     dplyr::select(-variance) %>% # Delete variance, and both of the ensembl ids columns
-    filter(!is.na(gene_name)) %>%  # Delete those that had a NA in symbol
-    tibble::column_to_rownames("gene_name")
+    filter(!is.na(gene_name)) # Delete those that had a NA in symbol
 
 }
 
@@ -117,4 +116,96 @@ library(preprocessCore)
 library(huge)
 library(TDM)
 
+#---------------------------------- Single database --------------------------------#
+
+single_qn <-
+  function(rna, microarray, test_id, ref = FALSE){
+
+    if(ncol(rna) == 1 | ref){
+      obj <- microarray
+    }else if(ncol(microarray) == 1){
+      obj <- rna
+    }
+
+    if(any(colnames(obj) %in% test_id)){
+      stop("Leakage from test data")
+    }else{
+      "No leakage"
+    }
+
+
+    obj_matrix <- as.matrix(obj %>%
+                column_to_rownames("gene_name"))
+
+    QN_matrix <- preprocessCore::normalize.quantiles(x = obj_matrix, keep.names = TRUE)
+
+    dimnames(QN_matrix) <- dimnames(obj_matrix)
+
+    if (all(dim(QN_matrix) == dim(obj_matrix))) {
+      return(QN_matrix)
+    }else{
+      stop("Different dimension between output and input")
+    }
+
+  }
+
+
+
+#---------------------------------- Double database --------------------------------#
+
+
+double_qn <-
+  function(rna, microarray, test_id){
+
+    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+      stop("Some patients are shared between RNA and microarray sets")
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id)){
+      stop("Leakage from test data")
+    }
+    else{
+      print("Different RNA and Microarray patients")
+    }
+
+    reference <-
+      single_qn(rna = rna, microarray = microarray, test_id = test_id, ref = TRUE)
+
+    rna_matrix <- as.matrix(rna %>%
+                              column_to_rownames("gene_name"))
+
+    if(all(rownames(as.data.frame(rna_matrix)) == rownames(as.data.frame(reference)))){
+      print("Genes in same order")
+    }else{
+      rna_matrix <- as.data.frame(rna_matrix)
+      rna_matrix <- rna_matrix[match(rownames(as.data.frame(reference)), rownames(rna_matrix)),]
+      rna_matrix <- as.matrix(rna_matrix)
+    }
+
+
+    reference_vec <- (reference[, colSums(is.na(reference)) == 0, drop = FALSE])[,1]
+
+    QN_rna_matrix <- preprocessCore::normalize.quantiles.use.target(x = rna_matrix, target = reference_vec)
+    dimnames(QN_rna_matrix) <- dimnames(rna_matrix)
+
+    if(all(dim(QN_rna_matrix) == dim(rna_matrix))) {
+
+      qn_normalized <-
+        QN_rna_matrix %>%
+        as.data.frame() %>%
+        rownames_to_column("gene_name") %>%
+        left_join(
+          reference %>%
+            as.data.frame() %>%
+            rownames_to_column("gene_name"),
+          by = "gene_name"
+        ) %>%
+        column_to_rownames("gene_name")
+
+      return(qn_normalized)
+
+    }else{
+      stop("Different dimension between output and input")
+    }
+
+  }
 

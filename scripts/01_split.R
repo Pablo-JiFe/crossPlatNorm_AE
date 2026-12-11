@@ -14,16 +14,6 @@ microarray_shared         <- read_parquet("./data/output_data/microarray_counts.
 fpkm_data_tcga_shared     <- read_parquet("./data/output_data/fpkm.parquet")
 metadata_tcga              <- readr::read_tsv("./data/output_data/metadata.tsv")
 
-
-rna_seq_shared
-cpms
-vst_counts
-log_fpkm
-microarray_shared
-fpkm_data_tcga_shared
-metadata_tcga
-
-
 # Survival split ----------------------------------------------------------
 
 set.seed(123)
@@ -94,7 +84,8 @@ train_grid_rec <-
 
 
 saveRDS(train_grid_rec, "./data/output_data/train_grid_rec.RDS")
-
+saveRDS(train_rec_id, "./data/output_data/train_rec_id.RDS")
+saveRDS(test_rec_id, "./data/output_data/test_rec_id.RDS")
 
 rm(list = ls())
 gc()
