@@ -14,30 +14,6 @@ microarray_shared         <- read_parquet("./data/output_data/microarray_counts.
 fpkm_data_tcga_shared     <- read_parquet("./data/output_data/fpkm.parquet")
 metadata_tcga              <- readr::read_tsv("./data/output_data/metadata.tsv")
 
-# Survival split ----------------------------------------------------------
-
-set.seed(123)
-
-tcga_surv_split <- initial_split(
-  metadata_tcga,
-  prop = 0.66,
-  strata = SURVIVAL)
-
-metadata_surv_train <- training(tcga_surv_split)
-
-metadata_surv_test  <- testing(tcga_surv_split)
-
-train_surv_id <- metadata_surv_train$sampleID
-test_surv_id <- metadata_surv_test$sampleID
-
-length(train_surv_id)
-length(test_surv_id)
-
-table(metadata_surv_train$SURVIVAL)
-table(metadata_surv_test$SURVIVAL)
-
-intersect(train_surv_id, test_surv_id)
-
 
 # Recurrence --------------------------------------------------------------
 
@@ -82,8 +58,24 @@ train_grid_rec <-
   }
 )
 
+set.seed(123)
+
+test_grid_rec <-
+  lapply(1:11, function(i){
+
+    pcnt <- (i - 1) / 10
+
+    n_samp <- length(test_rec_id) * pcnt
+
+    sample(test_rec_id, size = n_samp)
+
+  }
+  )
+
+
 
 saveRDS(train_grid_rec, "./data/output_data/train_grid_rec.RDS")
+saveRDS(test_grid_rec, "./data/output_data/test_grid_rec.RDS")
 saveRDS(train_rec_id, "./data/output_data/train_rec_id.RDS")
 saveRDS(test_rec_id, "./data/output_data/test_rec_id.RDS")
 

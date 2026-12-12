@@ -1,3 +1,4 @@
+suppressPackageStartupMessages({
 library(TCGAbiolinks)
 library(dplyr)
 library(tidyr)
@@ -7,6 +8,8 @@ library(edgeR)
 library(SummarizedExperiment)
 library(DESeq2)
 library(arrow)
+}
+)
 
 source("./scripts/_lib.R")
 
@@ -30,6 +33,16 @@ args <- commandArgs(trailingOnly = TRUE)
 # Assign to an R object
 directory <- args[1]
 
+down <- args[2]
+
+if(stringr::str_to_lower(down) == "yes"){
+  down <- TRUE
+}else if(stringr::str_to_lower(down) == "no"){
+  down <- FALSE
+}else if(stringr::str_to_lower(down) != "no" | stringr::str_to_lower(down) != "yes"){
+  stop("Incorrect iput, rerun 'bash run_download.sh' and type yes or no on the download prompt")
+}
+
 # Optional: Verify it exists before proceeding
 if (is.na(directory) || !dir.exists(directory)) {
   print("No directory provided, utilizing ./data/raw/")
@@ -44,6 +57,10 @@ if (is.na(directory) || !dir.exists(directory)) {
 
 print(paste("Working with directory:", directory))
 
+work_dir <- getwd()
+
+setwd(directory)
+
 # 1.1 Query con base a RNA-Seq y a 3 casos y 3 controles
 
 tcga_rna <- GDCquery(
@@ -54,16 +71,22 @@ tcga_rna <- GDCquery(
   workflow.type = "STAR - Counts"
 )
 
+if(down){
 GDCdownload(
   tcga_rna,
   method = "api",
   files.per.chunk = 5,
   directory = directory
 )
+}else{
+    "Skipping TCGA download"
+  }
 
 # 1.2 Prepare data for usage
 
-tcga_brca_matrix <- GDCprepare(tcga_rna, directory = paste0(directory, "TCGA/"))
+tcga_brca_matrix <- GDCprepare(tcga_rna, directory = directory)
+
+setwd(work_dir)
 
 # 1.3 Count matrix
 

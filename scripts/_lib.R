@@ -32,7 +32,7 @@ delet_dup_gen <- function(obj,
   numeric_data <- data %>%
     dplyr::select(dplyr::where(is.numeric))
 
-  data$variance <- apply(numeric_data, 1, stats::var, na.rm = TRUE)
+  data$variance <- apply(numeric_data, 1, stats::var, na.rm = FALSE)
 
 
   # Only maintain the version of each duplicate gene with higher variance
@@ -69,7 +69,7 @@ dedupl_patients <-
     if(no_dup_pt == 0){
       stop("No duplicated patients")
     }else{
-    paste("Number of duplicated patients: ", print(no_dup_pt))
+      paste("Number of duplicated patients: ", print(no_dup_pt))
     }
 
     # 1.5.5 So we keep only the patient sample with highest variance
@@ -116,10 +116,30 @@ library(preprocessCore)
 library(huge)
 library(TDM)
 
+z_score <-
+  function(
+    obj
+  ){
+
+
+    mean_gene <-
+      rowMeans(obj[,!colnames(obj)%in%"gene_name"])
+    sd_gene <-
+      apply(obj[,!colnames(obj)%in%"gene_name"], 1, sd, na.rm = TRUE)
+
+
+    scaled <- apply(obj %>%
+                      as.data.frame() %>%
+                      column_to_rownames("gene_name"), 2, function(i){(i - mean_gene) / sd_gene})
+    print("z_score ended")
+    return(scaled)
+
+  }
+
 #---------------------------------- Single database --------------------------------#
 
 single_qn <-
-  function(rna, microarray, test_id, ref = FALSE){
+  function(rna, microarray, test_id, ref = FALSE, test = NULL){
 
     if(ncol(rna) == 1 | ref){
       obj <- microarray
@@ -127,7 +147,7 @@ single_qn <-
       obj <- rna
     }
 
-    if(any(colnames(obj) %in% test_id)){
+    if(any(colnames(obj) %in% test_id) & is_null(test)){
       stop("Leakage from test data")
     }else{
       "No leakage"
@@ -135,13 +155,14 @@ single_qn <-
 
 
     obj_matrix <- as.matrix(obj %>%
-                column_to_rownames("gene_name"))
+                              column_to_rownames("gene_name"))
 
     QN_matrix <- preprocessCore::normalize.quantiles(x = obj_matrix, keep.names = TRUE)
 
     dimnames(QN_matrix) <- dimnames(obj_matrix)
 
     if (all(dim(QN_matrix) == dim(obj_matrix))) {
+      print("single_qn ended")
       return(QN_matrix)
     }else{
       stop("Different dimension between output and input")
@@ -151,19 +172,129 @@ single_qn <-
 
 
 
+npn_single <-
+  function(rna, microarray, test_id, test = NULL){
+
+
+    if(ncol(rna) == 1){
+      obj <- microarray
+    }else if(ncol(microarray) == 1){
+      obj <- rna
+    }
+
+    if(any(colnames(obj) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      "No leakage"
+    }
+
+    obj_matrix <- as.matrix(obj %>%
+                              column_to_rownames("gene_name"))
+
+    npn <-
+      huge.npn(
+        obj_matrix,
+        npn.func = "shrinkage"
+      )
+
+    dimnames(npn) <- dimnames(obj_matrix)
+
+    print("npn_single ended")
+    return(npn)
+
+  }
+
+
+leave_single <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(ncol(rna) == 1){
+      obj <- microarray
+    }else if(ncol(microarray) == 1){
+      obj <- rna
+    }
+
+    if(any(colnames(obj) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      "No leakage"
+    }
+
+
+    obj <-
+      obj %>%
+      column_to_rownames("gene_name")
+
+    print("leave_single ended")
+    return(obj)
+
+  }
+
+
+z_score_single <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(ncol(rna) == 1){
+      obj <- microarray
+    }else if(ncol(microarray) == 1){
+      obj <- rna
+    }
+
+    if(any(colnames(obj) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      "No leakage"
+    }
+
+    obj <-
+      obj %>%
+      as.data.frame()
+
+    sc_obj <-
+      z_score(obj)
+
+    print("z_score_single ended")
+    return(sc_obj)
+
+  }
+
 #---------------------------------- Double database --------------------------------#
 
-
-double_qn <-
-  function(rna, microarray, test_id){
+conc_sets <-
+  function(rna, microarray, test_id, test = NULL){
 
     if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
       stop("Some patients are shared between RNA and microarray sets")
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id)){
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
       stop("Leakage from test data")
+    }else{
+      print("Different RNA and Microarray patients")
     }
-    else{
+
+    conc <-
+      microarray %>%
+      left_join(
+        rna,
+        by = "gene_name"
+      ) %>%
+      column_to_rownames("gene_name")
+
+    return(conc)
+  }
+
+
+
+
+double_qn <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+      stop("Some patients are shared between RNA and microarray sets")
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
       print("Different RNA and Microarray patients")
     }
 
@@ -187,7 +318,7 @@ double_qn <-
     QN_rna_matrix <- preprocessCore::normalize.quantiles.use.target(x = rna_matrix, target = reference_vec)
     dimnames(QN_rna_matrix) <- dimnames(rna_matrix)
 
-    if(all(dim(QN_rna_matrix) == dim(rna_matrix))) {
+    if(is_null(test)){
 
       qn_normalized <-
         QN_rna_matrix %>%
@@ -201,11 +332,166 @@ double_qn <-
         ) %>%
         column_to_rownames("gene_name")
 
+    }else{
+
+      test_qn <- single_qn(rna = rna, microarray = test, test_id = test_id, ref = TRUE, test = TRUE)
+
+      qn_normalized <-
+        QN_rna_matrix %>%
+        as.data.frame() %>%
+        rownames_to_column("gene_name") %>%
+        left_join(
+          test_qn %>%
+            as.data.frame() %>%
+            rownames_to_column("gene_name"),
+          by = "gene_name"
+        ) %>%
+        column_to_rownames("gene_name")
+    }
+
+      print("double_qn ended")
       return(qn_normalized)
 
-    }else{
-      stop("Different dimension between output and input")
-    }
 
   }
 
+tdm_double <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+      stop("Some patients are shared between RNA and microarray sets")
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      print("Different RNA and Microarray patients")
+    }
+
+    rna <-
+      rna %>%
+      dplyr::relocate("gene_name") %>%
+      dplyr::rename("gene" = "gene_name")
+
+    microarray <-
+      microarray %>%
+      dplyr::relocate("gene_name") %>%
+      dplyr::rename("gene" = "gene_name")
+
+
+    if(all(rna$gene == microarray$gene)){
+      print("Genes in same order")
+    }else{
+      rna <- as.data.frame(rna)
+      rna <- rna[match(rownames(as.data.frame(microarray)), rownames(rna)),]
+      rna <- as.matrix(rna)
+    }
+
+    rna <-
+      rna %>%
+      drop_na()
+
+    microarray <-
+      microarray %>%
+      drop_na()
+
+    tdm_obj <- tdm_transform(
+      target_data = rna,
+      ref_data = microarray,
+      negative = FALSE,
+      filter_p = FALSE,
+      inv_reference = TRUE,
+      log_target = TRUE
+    )
+
+    if(is_null(test)){
+      tdm_comp <-
+        microarray %>%
+        left_join(
+          tdm_obj,
+          by = "gene"
+        ) %>%
+        column_to_rownames("gene")
+    }else{
+      tdm_comp <-
+        test %>%
+        dplyr::rename("gene" = "gene_name") %>%
+        left_join(
+          tdm_obj,
+          by = "gene"
+        ) %>%
+        column_to_rownames("gene")
+    }
+
+
+
+
+    print("tdm_double ended")
+    return(tdm_comp)
+  }
+
+
+npn_double <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+      stop("Some patients are shared between RNA and microarray sets")
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      print("Different RNA and Microarray patients")
+    }
+
+    if(is_null(test)){
+      conc <- conc_sets(rna, microarray, test_id, test = NULL)
+    }else{
+      conc <- conc_sets(rna, microarray, test_id, test = TRUE)
+    }
+
+
+    npn <-
+      huge.npn(
+        conc,
+        npn.func = "shrinkage"
+      )
+
+    dimnames(npn) <- dimnames(conc)
+
+    print("npn_double ended")
+    return(npn)
+
+  }
+
+
+z_score_double <-
+  function(rna, microarray, test_id, test = NULL){
+
+    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+      stop("Some patients are shared between RNA and microarray sets")
+    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+      stop("Leakage from test data")
+    }else{
+      print("Different RNA and Microarray patients")
+    }
+
+    z_rna <-
+      z_score(rna) %>%
+      as.data.frame() %>%
+      rownames_to_column("gene_name")
+
+    z_microarray <-
+      z_score(microarray) %>%
+      as.data.frame() %>%
+      rownames_to_column("gene_name")
+
+    if(is_null(test)){
+      conc <- conc_sets(rna, microarray, test_id, test = NULL)
+    }else{
+      conc <- conc_sets(rna, microarray, test_id, test = TRUE)
+    }
+
+    print("z_score_double ended")
+    return(conc)
+
+  }
