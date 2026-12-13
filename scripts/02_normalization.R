@@ -90,49 +90,5 @@ for (i in (1:length(train_grid_rec))){
 
 }
 
-
-
-
-qn_list_val <- lapply(1:length(train_grid_rec), function(i){
-  names_rnaseq <- train_grid_rec[[i]]
-  if (is_empty(names_rnaseq) |
-      (length(names_rnaseq) == length(train_rec_id))) {
-    print("single dataset")
-    qn_func <- single_qn
-    tdm_func <- leave_single
-    npn_func <- npn_single
-    z_func <- z_score_single
-    no_func <- leave_single
-
-  } else{
-    print("double dataset")
-    qn_func <- double_qn
-    tdm_func <- tdm_double
-    npn_func <- npn_double
-    z_func <- z_score_double
-    no_func <- conc_sets
-  }
-
-  microarray_train_fake <- microarray_shared[, colnames(microarray_shared) %in% c(names_rnaseq, "gene_name")]
-
-  microarray_train <- microarray_shared[, !colnames(microarray_shared) %in% c(names_rnaseq, test_rec_id)]
-
-  print(dim(microarray_train_fake))
-  print(dim(microarray_train))
-
-
-  qn <- qn_func(rna = microarray_train_fake, microarray = microarray_train, test_id = test_rec_id)
-  tdm <- tdm_func(rna = rna_seq_raw_train, microarray = microarray_train, test_id = test_rec_id)
-  npn <- npn_func(rna = microarray_train_fake, microarray = microarray_train, test_id = test_rec_id)
-  z <- z_func(rna = microarray_train_fake, microarray = microarray_train, test_id = test_rec_id)
-  no_norm <- no_func(rna = microarray_train_fake, microarray = microarray_train, test_id = test_rec_id)
-
-
-  return(list(quantile_norm = qn, tdm_norm = tdm, npn_norm = npn, z_norm = z, no_norm = no_norm))
-
-}
-)
-
-
 rm(list = ls())
 gc()
