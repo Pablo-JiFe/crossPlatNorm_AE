@@ -47,7 +47,7 @@ intersect(train_rec_id, test_rec_id)
 set.seed(123)
 
 train_grid_rec <-
-  lapply(c(1, 5, 7, 11), function(i){
+  lapply(1:11, function(i){
 
   pcnt <- (i - 1) / 10
 
@@ -61,7 +61,7 @@ train_grid_rec <-
 set.seed(123)
 
 test_grid_rec <-
-  lapply(c(1, 5, 7, 11), function(i){
+  lapply(1:11, function(i){
 
     pcnt <- (i - 1) / 10
 

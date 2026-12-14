@@ -115,6 +115,28 @@ dedupl_patients <-
 library(preprocessCore)
 library(huge)
 library(TDM)
+library(data.table)
+
+
+npn_transform <- function(obj) {
+
+
+  obj_matrix <- obj %>%
+    as.data.frame() %>%
+    column_to_rownames("gene_name") %>%
+    as.matrix()
+
+  npn_matrix <- huge.npn(
+    t(obj_matrix),
+    npn.func = "shrinkage"
+  )
+
+  npn_matrix <- t(npn_matrix)
+  dimnames(npn_matrix) <- dimnames(obj_matrix)
+
+  return(npn_matrix)
+}
+
 
 z_score <-
   function(
@@ -141,21 +163,36 @@ z_score <-
 single_qn <-
   function(rna, microarray, test_id, ref = FALSE, test = NULL){
 
-    if(ncol(rna) == 1 | ref){
-      obj <- microarray
-    }else if(ncol(microarray) == 1){
-      obj <- rna
+    if (is.null(test)| ref) {
+      if (ncol(rna) == 1 | ref) {
+        obj <- microarray
+      } else if (ncol(microarray) == 1) {
+        obj <- rna
+      }
+
+    }else{
+
+      if (ncol(rna) == 1 | ref) {
+        obj <- test
+      } else if (ncol(microarray) == 1) {
+        obj <- rna
+      }
+
+
     }
 
-    if(any(colnames(obj) %in% test_id) & is_null(test)){
+
+    if (any(colnames(obj) %in% test_id) & is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       "No leakage"
     }
 
 
     obj_matrix <- as.matrix(obj %>%
+                              as.data.frame() %>%
                               column_to_rownames("gene_name"))
+
 
     QN_matrix <- preprocessCore::normalize.quantiles(x = obj_matrix, keep.names = TRUE)
 
@@ -172,9 +209,9 @@ single_qn <-
 
 
 
+
 npn_single <-
   function(rna, microarray, test_id, test = NULL){
-
 
     if(ncol(rna) == 1){
       obj <- microarray
@@ -188,16 +225,7 @@ npn_single <-
       "No leakage"
     }
 
-    obj_matrix <- as.matrix(obj %>%
-                              column_to_rownames("gene_name"))
-
-    npn <-
-      huge.npn(
-        obj_matrix,
-        npn.func = "shrinkage"
-      )
-
-    dimnames(npn) <- dimnames(obj_matrix)
+    npn <- npn_transform(obj)
 
     print("npn_single ended")
     return(npn)
@@ -205,24 +233,37 @@ npn_single <-
   }
 
 
+
 leave_single <-
   function(rna, microarray, test_id, test = NULL){
 
-    if(ncol(rna) == 1){
-      obj <- microarray
-    }else if(ncol(microarray) == 1){
-      obj <- rna
+    if (is.null(test)) {
+      if(ncol(rna) == 1){
+        obj <- microarray
+      }else if(ncol(microarray) == 1){
+        obj <- rna
+      }
+
+    }else{
+
+      if (ncol(rna) == 1) {
+        obj <- test
+      } else if (ncol(microarray) == 1) {
+        obj <- rna
+      }
     }
 
-    if(any(colnames(obj) %in% test_id) & is_null(test)){
+
+    if (any(colnames(obj) %in% test_id) & is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       "No leakage"
     }
 
 
     obj <-
       obj %>%
+      as.data.frame() %>%
       column_to_rownames("gene_name")
 
     print("leave_single ended")
@@ -278,6 +319,7 @@ conc_sets <-
         rna,
         by = "gene_name"
       ) %>%
+      as.data.frame() %>%
       column_to_rownames("gene_name")
 
     return(conc)
@@ -299,9 +341,10 @@ double_qn <-
     }
 
     reference <-
-      single_qn(rna = rna, microarray = microarray, test_id = test_id, ref = TRUE)
+      single_qn(rna = rna, microarray = microarray, test_id = test_id, ref = TRUE, test = test)
 
     rna_matrix <- as.matrix(rna %>%
+                              as.data.frame() %>%
                               column_to_rownames("gene_name"))
 
     if(all(rownames(as.data.frame(rna_matrix)) == rownames(as.data.frame(reference)))){
@@ -329,23 +372,22 @@ double_qn <-
             as.data.frame() %>%
             rownames_to_column("gene_name"),
           by = "gene_name"
-        ) %>%
+        )  %>%
+        as.data.frame() %>%
         column_to_rownames("gene_name")
 
     }else{
-
-      test_qn <- single_qn(rna = rna, microarray = test, test_id = test_id, ref = TRUE, test = TRUE)
 
       qn_normalized <-
         QN_rna_matrix %>%
         as.data.frame() %>%
         rownames_to_column("gene_name") %>%
         left_join(
-          test_qn %>%
-            as.data.frame() %>%
-            rownames_to_column("gene_name"),
+          test %>%
+            as.data.frame(),
           by = "gene_name"
         ) %>%
+        as.data.frame() %>%
         column_to_rownames("gene_name")
     }
 
@@ -386,13 +428,10 @@ tdm_double <-
       rna <- as.matrix(rna)
     }
 
-    rna <-
-      rna %>%
-      drop_na()
+    rna <- data.table::as.data.table(rna)
+    microarray <- data.table::as.data.table(microarray)
 
-    microarray <-
-      microarray %>%
-      drop_na()
+    stopifnot(data.table::is.data.table(rna), data.table::is.data.table(microarray))
 
     tdm_obj <- tdm_transform(
       target_data = rna,
@@ -403,6 +442,7 @@ tdm_double <-
       log_target = TRUE
     )
 
+
     if(is_null(test)){
       tdm_comp <-
         microarray %>%
@@ -410,6 +450,7 @@ tdm_double <-
           tdm_obj,
           by = "gene"
         ) %>%
+        as.data.frame() %>%
         column_to_rownames("gene")
     }else{
       tdm_comp <-
@@ -419,6 +460,7 @@ tdm_double <-
           tdm_obj,
           by = "gene"
         ) %>%
+        as.data.frame() %>%
         column_to_rownames("gene")
     }
 
@@ -430,37 +472,45 @@ tdm_double <-
   }
 
 
+
 npn_double <-
   function(rna, microarray, test_id, test = NULL){
 
     if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+
       stop("Some patients are shared between RNA and microarray sets")
+
     }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+
       stop("Leakage from test data")
+
     }else{
+
       print("Different RNA and Microarray patients")
+
     }
 
-    if(is_null(test)){
-      conc <- conc_sets(rna, microarray, test_id, test = NULL)
-    }else{
-      conc <- conc_sets(rna, microarray, test_id, test = TRUE)
-    }
+    npn_rna <- npn_transform(rna) %>%
+      as.data.frame() %>%
+      rownames_to_column("gene_name")
 
+    npn_microarray <- npn_transform(microarray) %>%
+      as.data.frame() %>%
+      rownames_to_column("gene_name")
 
-    npn <-
-      huge.npn(
-        conc,
-        npn.func = "shrinkage"
-      )
-
-    dimnames(npn) <- dimnames(conc)
+    npn <- conc_sets(
+      rna = npn_rna,
+      microarray = npn_microarray,
+      test_id = test_id,
+      test = test
+    )
 
     print("npn_double ended")
     return(npn)
 
   }
+
 
 
 z_score_double <-
@@ -486,12 +536,64 @@ z_score_double <-
       rownames_to_column("gene_name")
 
     if(is_null(test)){
-      conc <- conc_sets(rna, microarray, test_id, test = NULL)
+      conc <- conc_sets(z_rna, z_microarray, test_id, test = NULL)
     }else{
-      conc <- conc_sets(rna, microarray, test_id, test = TRUE)
+      conc <- conc_sets(z_rna, z_microarray, test_id, test = TRUE)
     }
 
     print("z_score_double ended")
     return(conc)
 
   }
+
+#####################################################################################
+#-----------------------------------------------------------------------------------#
+#----------------------------- Wasserstein cm function -----------------------------#
+#-----------------------------------------------------------------------------------#
+#####################################################################################
+
+
+wassers <- function(full_com, norm, cross_norm, pcnt) {
+  stopifnot(
+    is.data.frame(full_com),
+    is.character(norm),
+    length(norm) > 0,
+    is.character(cross_norm),
+    length(cross_norm) == 1,
+    is.numeric(pcnt),
+    length(pcnt) > 0
+  )
+
+  y <- dplyr::filter(full_com, norm_meth == "micro", cross_norm_meth == cross_norm)
+
+  res_list <- lapply(pcnt, function(pcnt_val) {
+    y_pcnt <-
+      y %>%
+      dplyr::filter(pcnt == pcnt_val)
+
+    per_norm <- lapply(norm, function(norm_val) {
+      x_sub <-
+        full_com %>%
+        dplyr::filter(norm_meth == norm_val,
+                      cross_norm_meth == cross_norm,
+                      pcnt == pcnt_val)
+
+      data.frame(
+        comp = norm_val,
+        cross = cross_norm,
+        pcnt = pcnt_val,
+        w = wasserstein_metric(x_sub$value, y_pcnt$value, p = 2),
+        stringsAsFactors = FALSE
+      )
+    })
+
+    df_pcnt <- dplyr::bind_rows(per_norm)
+
+    df_pcnt %>%
+      slice_min(order_by = w,
+                n = 2,
+                with_ties = TRUE)
+  })
+
+  dplyr::bind_rows(res_list)
+}

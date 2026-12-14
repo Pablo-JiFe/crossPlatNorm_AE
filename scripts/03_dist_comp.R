@@ -5,6 +5,8 @@ library(tidyr)
 library(tibble)
 library(purrr)
 library(ggplot2)
+library(waddR)
+
 
 
 rna_seq_shared            <- read_parquet("./data/output_data/rnaSeq_raw.parquet")
@@ -13,7 +15,6 @@ vst_counts                <- read_parquet("./data/output_data/vst_counts.parquet
 log_fpkm                  <- read_parquet("./data/output_data/log_fpkm.parquet")
 microarray_shared         <- read_parquet("./data/output_data/microarray_counts.parquet")
 fpkm_data_tcga_shared     <- read_parquet("./data/output_data/fpkm.parquet")
-metadata_tcga             <- readr::read_tsv("./data/output_data/metadata.tsv")
 train_grid_rec            <- readRDS("./data/output_data/train_grid_rec.RDS")
 train_rec_id              <- readRDS("./data/output_data/train_rec_id.RDS")
 test_rec_id               <- readRDS("./data/output_data/test_rec_id.RDS")
@@ -34,10 +35,11 @@ qn_list_val_micro <- list()
 
 norm_meth_rna <- c("cpms",
                    "vst_counts",
-                   "log_fpkm",
-                   "fpkm_data_tcga_shared")
+                   "log_fpkm")
 
-for (i in (1:length(train_grid_rec))){
+for (i in (c(1, 5, 7, 11))){
+
+  pcnt <- (i - 1) * 10
 
   names_rnaseq <- train_grid_rec[[i]]
 
@@ -62,10 +64,12 @@ for (i in (1:length(train_grid_rec))){
 
   rna_seq_raw_train <- rna_seq_shared[, colnames(rna_seq_shared) %in% c(names_rnaseq, "gene_name")]
 
+
   #---------------------------------------------------------------------------
 
   microarray_train <- microarray_shared[, !colnames(microarray_shared) %in% c(names_rnaseq, test_rec_id)]
   micro_seq_norm_train <- microarray_shared[, colnames(microarray_shared) %in% c(names_rnaseq, "gene_name")]
+  no_names_rnaseq <- colnames(microarray_train)[!colnames(microarray_train)%in%"gene_name"]
 
 
   print(dim(rna_seq_raw_train))
@@ -83,26 +87,32 @@ for (i in (1:length(train_grid_rec))){
     as.data.frame() %>%
     mutate(norm_meth = t,
            cross_norm_meth = "qn",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   npn <- npn_func(rna = rna_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = t,
            cross_norm_meth = "npn",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   z <- z_func(rna = rna_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = t,
            cross_norm_meth = "z",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   no_norm <- no_func(rna = rna_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = t,
            cross_norm_meth = "no",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
 
   qn_list_val[[paste(i, t)]] <- list(quantile_norm = qn, npn_norm = npn, z_norm = z, no_norm = no_norm)
 
   print(t)
+
+  print(dim(qn))
   }
 
   print("micro_fake_process")
@@ -111,22 +121,26 @@ for (i in (1:length(train_grid_rec))){
     as.data.frame() %>%
     mutate(norm_meth = "micro",
            cross_norm_meth = "qn",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   npn <- npn_func(rna = micro_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = "micro",
            cross_norm_meth = "npn",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   z <- z_func(rna = micro_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = "micro",
            cross_norm_meth = "z",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
   no_norm <- no_func(rna = micro_seq_norm_train, microarray = microarray_train, test_id = test_rec_id) %>%
     as.data.frame() %>%
     mutate(norm_meth = "micro",
            cross_norm_meth = "no",
-           pcnt = i * 10)
+           pcnt = pcnt) %>%
+    dplyr::select(- all_of(no_names_rnaseq))
 
 
 
@@ -134,18 +148,50 @@ for (i in (1:length(train_grid_rec))){
 
 }
 
+set.seed(123)
 
-combined_df <- qn_list_val |>
+rand_genes <- sample(rna_seq_raw_train$gene_name, size = 100, replace = FALSE)
+
+combined_df <- qn_list_val %>%
   map_dfr(\(i) {
-    map_dfr(i, \(mat) as.data.frame(mat) |> rownames_to_column("gene"), .id = "norm_type")
+    map_dfr(i, \(mat) {
+
+      if(!any(substr(start = 1, stop = 4, colnames(mat)) == "TCGA")){
+        return(NULL)
+      }else{
+      as.data.frame(mat) %>%
+        rownames_to_column("gene") %>%
+        filter(gene %in% rand_genes) %>%
+        tidyr::pivot_longer(
+          cols = starts_with("TCGA-"),
+          names_to = "pt",
+          values_to = "value"
+        )
+      }
+
+    }, .id = "norm_type")
   }, .id = "dataset")
 
 
-combined_micro <- qn_list_val_micro |>
+combined_micro <- qn_list_val_micro %>%
   map_dfr(\(i) {
-    map_dfr(i, \(mat) as.data.frame(mat) |> rownames_to_column("gene"), .id = "norm_type")
-  }, .id = "dataset")
+    map_dfr(i, \(mat) {
 
+      if(!any(substr(start = 1, stop = 4, colnames(mat)) == "TCGA")){
+        return(NULL)
+      }else{
+        as.data.frame(mat) %>%
+          rownames_to_column("gene") %>%
+          filter(gene %in% rand_genes) %>%
+          tidyr::pivot_longer(
+            cols = starts_with("TCGA-"),
+            names_to = "pt",
+            values_to = "value"
+          )
+      }
+
+    }, .id = "norm_type")
+  }, .id = "dataset")
 
 full_com <-
   rbind(
@@ -153,24 +199,40 @@ full_com <-
     combined_micro
   )
 
+dim(full_com)
 
-
-
-rand_genes <- sample(combined_df$gene, size = 50, replace = FALSE)
-
-pivoted_comp <-
-  full_com %>%
-  filter(gene %in% rand_genes,
-         norm_meth %in% c("cpms", "micro")
-  ) %>%
-  pivot_longer(cols = all_of(train_rec_id),
-               names_to = "names",
-               values_to = "value")
-
-pivoted_comp %>%
+full_com %>%
   ggplot(aes(x = gene, y = value, colour = norm_meth)) +
-  geom_point(alpha = 0.3) +
-  facet_wrap(~ cross_norm_meth + pcnt, scales = "free_y")
+  geom_point(alpha = 0.4) +
+  facet_wrap(~ cross_norm_meth + pcnt, scales = "free_y", ncol = 3)
+
+
+cross_norm_meth <-
+  c(
+    "qn",
+    "npn",
+    "no",
+    "z"
+  )
+
+
+lapply(cross_norm_meth, FUN = function(i){
+
+  wassers(full_com = full_com, norm = norm_meth_rna, cross_norm = i, pcnt = unique(full_com$pcnt))
+
+}) %>%
+  bind_rows()
+
+full_com %>%
+  filter(
+    norm_meth %in% c("vst_counts", "cpms"),
+    cross_norm_meth %in% c("qn", "npn")
+  ) %>%
+  ggplot(aes(x = gene, y = value, colour = norm_meth)) +
+  geom_jitter(
+    alpha = 0.3
+  ) +
+  facet_wrap(~ cross_norm_meth + pcnt, scales = "free_y", ncol = 3)
 
 
 rm(list = ls())
