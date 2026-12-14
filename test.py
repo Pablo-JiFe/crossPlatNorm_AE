@@ -9,9 +9,9 @@ import random
 random.seed(37)
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-qn = ["qn", "npn"]
-ac_fun = [nn.GELU(), nn.ReLU()]
-prcnt = [0, 10, 20, 30, 40, 50]
+qn = ["qn", "npn", "tdmn", "z", "no"]
+ac_fun = [nn.GELU(), nn.ReLU(), nn.Tanh()]
+prcnt = list(range(0, 101, 10))
 
 for norm in qn:
     for pcnt in prcnt:
@@ -42,7 +42,7 @@ for norm in qn:
 
 
             class AutoEncoder(nn.Module):
-                def __init__(self, input_dim, latent_dim = 10):
+                def __init__(self, input_dim, latent_dim = 15):
                     super().__init__()
 
                     hidden_1 = input_dim // 6
