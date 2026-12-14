@@ -185,8 +185,5 @@ cross_norm_meth <-
     unlist()
 
 
-saveRDS(qn_list, "./data/output_data/qn_list.RDS")
-saveRDS(qn_list_test, "./data/output_data/qn_list_test.RDS")
-
 rm(list = ls())
 gc()

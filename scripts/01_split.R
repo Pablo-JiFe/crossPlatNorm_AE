@@ -15,15 +15,15 @@ fpkm_data_tcga_shared     <- read_parquet("./data/output_data/fpkm.parquet")
 metadata_tcga              <- readr::read_tsv("./data/output_data/metadata.tsv")
 
 
-# Recurrence --------------------------------------------------------------
+# SURVIVAL --------------------------------------------------------------
 
 
 set.seed(123)
 
 tcga_rec_split <- initial_split(
   metadata_tcga,
-  prop = 0.66,
-  strata = RECURRENCE)
+  prop = 0.8,
+  strata = SURVIVAL)
 
 metadata_rec_train <- training(tcga_rec_split)
 
@@ -36,8 +36,8 @@ length(train_rec_id)
 length(test_rec_id)
 
 
-table(metadata_rec_train$RECURRENCE)
-table(metadata_rec_test$RECURRENCE)
+table(metadata_rec_train$SURVIVAL)
+table(metadata_rec_test$SURVIVAL)
 
 intersect(train_rec_id, test_rec_id)
 
@@ -73,7 +73,14 @@ test_grid_rec <-
   )
 
 
+metadata_tcga <-
+  metadata_tcga %>%
+  mutate(split = ifelse(sampleID %in% train_rec_id,"TRAIN", "TEST"))
 
+metadata_tcga %>%
+  count(split, SURVIVAL)
+
+readr::write_tsv(metadata_tcga, "./data/output_data/metadata.tsv")
 saveRDS(train_grid_rec, "./data/output_data/train_grid_rec.RDS")
 saveRDS(test_grid_rec, "./data/output_data/test_grid_rec.RDS")
 saveRDS(train_rec_id, "./data/output_data/train_rec_id.RDS")

@@ -11,10 +11,10 @@ random.seed(37)
 device = "cuda" if torch.cuda.is_available() else "cpu"
 qn = ["qn", "npn", "z", "no", "tdmn"]
 ac_fun = [nn.GELU(), nn.ReLU(), nn.Tanh()]
-pcnt = list(range(10, 101, 10))
+prcnt = list(range(0, 101, 10))
 
 for norm in qn:
-    for pcnt in pcnt:
+    for pcnt in prcnt:
         for act_fun in ac_fun:
             print(norm, pcnt, str(act_fun)[0:4])    
             counts = pd.read_parquet(f"./data/output_data/norm_df/train/train_{norm}_{pcnt}.parquet")
@@ -142,7 +142,8 @@ for norm in qn:
                 columns=latent_cols
             )
 
-            conc_df = pd.concat([Z_train_df, Z_test_df], ignore_index = True)
+            conc_df = pd.concat([Z_train_df, Z_test_df], ignore_index = False)
+
+            conc_df = conc_df.rename_axis("sampleID").reset_index()
 
             conc_df.to_parquet(f"./results/ae_matrix/conc_{norm}_{pcnt}_{str(act_fun)[0:4]}_lat.parquet")
-

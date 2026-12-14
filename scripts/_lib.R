@@ -597,3 +597,101 @@ wassers <- function(full_com, norm, cross_norm, pcnt) {
 
   dplyr::bind_rows(res_list)
 }
+
+#####################################################################################
+#-----------------------------------------------------------------------------------#
+#----------------------------- Downstream analysis fun -----------------------------#
+#-----------------------------------------------------------------------------------#
+#####################################################################################
+
+
+cox_regression_lasso <-
+  function(metadata, latent_counts){
+
+    metadata_train <-
+      metadata %>%
+      filter(split == "TRAIN")
+
+    metadata_test <-
+      metadata %>%
+      filter(split == "TEST")
+
+
+    train_surv <-
+      latent_counts %>%
+      left_join(metadata_train %>%
+                  dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
+                by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(SURVIVAL_MON)
+
+    train_surv <- train_surv %>%
+      mutate(SURVIVAL_MON = pmax(SURVIVAL_MON, 1e-3))
+
+    train_surv$surv_obj <- Surv(train_surv$SURVIVAL_MON, train_surv$SURVIVAL)
+
+    test_surv <-
+      latent_counts %>%
+      left_join(metadata_test %>%
+                  dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
+                by = "sampleID") %>%
+      column_to_rownames("sampleID")
+
+
+    test_surv$surv_obj <- Surv(test_surv$SURVIVAL_MON, test_surv$SURVIVAL)
+
+
+    lr_rec <-
+      recipe(surv_obj ~ . ,data = train_surv) %>%
+      update_role(SURVIVAL, SURVIVAL_MON, new_role = "Result") %>%
+      step_zv(all_predictors()) %>%
+      step_nzv(all_predictors())
+
+
+    lr_mod <- proportional_hazards(
+      mixture = 0,
+      penalty = 0.1
+    ) %>%
+      set_engine("glmnet", cox.ties = "breslow")
+
+
+    lr_wf <- workflow() %>%
+      add_model(lr_mod) %>%
+      add_recipe(lr_rec)
+
+
+    final_fit <- fit(lr_wf, data = train_surv)
+
+
+    coef_tbl <- tidy(final_fit) %>%
+      filter(estimate != 0) %>%
+      arrange(desc(abs(estimate)))
+
+
+    st_pred <- predict(final_fit, new_data = test_surv, type = "linear_pred")
+
+    c_results <- concordance(surv_obj ~ st_pred$.pred_linear_pred, data = test_surv, reverse = TRUE)
+
+
+    prepped_recipe <- extract_recipe(final_fit)
+    processed_train <- bake(prepped_recipe, new_data = train_surv)
+
+    active_genes <- coef_tbl %>%
+      filter(term != "penalty") %>%
+      pull(term)
+
+
+    diag_formula <- as.formula(
+      paste("surv_obj ~", paste(active_genes, collapse = " + "))
+    )
+
+    diag_model <- coxph(diag_formula, data = processed_train)
+
+    ph_test <- cox.zph(diag_model)
+
+    data.frame(
+      c_index = c_results$concordance,
+      ph = min(ph_test$table[, colnames(ph_test$table) == "p"])
+    )
+
+  }
