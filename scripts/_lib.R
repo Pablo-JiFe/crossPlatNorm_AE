@@ -723,7 +723,7 @@ pc_obj <-
 
     pca_test <- predict(pca_train, newdata = test_surv)
 
-    return(list(pca_train = pca_train, pca_test = pca_test))
+    return(list(pca_train = pca_train, pca_test = pca_test, train_surv = train_surv, test_surv = test_surv))
 
   }
 
@@ -735,6 +735,10 @@ pc_res <-
     pca_train <- pca_obj$pca_train
 
     pca_test <- pca_obj$pca_test
+
+    train_surv <- pca_obj$train_surv
+
+    test_surv <- pca_obj$test_surv
 
     sig_pca_train <- sigPCA::sigPCA(train_surv)
 
