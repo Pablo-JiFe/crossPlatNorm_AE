@@ -6,6 +6,8 @@ library(glmnet)
 library(tidymodels)
 library(censored)
 library(arrow)
+library(sigPCA)
+
 
 source("./scripts/_lib.R")
 
@@ -39,53 +41,63 @@ act_func <- c("GELU", "ReLU")
 files <- list.files("./results/ae_matrix/")
 
 
-results_cox <-
+results <-
   cross_norm_meth %>%
   map_dfr(\(i) {
-
     files_norm <-
       files[sub("^(?:[^_]*_){1}([^_]*)_.*", "\\1", files) == i]
+    print("files_norm")
 
     pcnt %>%
       map_dfr(\(e) {
-
         files_pcnt <-
           files[files %in% files_norm &
                   sub("^(?:[^_]*_){2}([^_]*)_.*", "\\1", files) == e]
 
+        print("files_pcnt")
+
         act_func %>%
           map_dfr(\(t) {
-
             files_act <-
               files[files %in% files_pcnt &
                       sub("^(?:[^_]*_){3}([^_]*)_.*", "\\1", files) == t]
 
+            print("files_act")
+
             if (length(files_act) != 1) {
-              stop(
-                paste(
-                  "Expected exactly one file for:",
-                  i, e, t,
-                  "- Found:", length(files_act)
-                )
-              )
+              stop(paste(
+                "Expected exactly one file for:",
+                i,
+                e,
+                t,
+                "- Found:",
+                length(files_act)
+              ))
             }
 
             latent_counts <-
-              read_parquet(
-                paste0("./results/ae_matrix/", files_act)
-              )
+              read_parquet(paste0("./results/ae_matrix/", files_act))
 
-            cox_regression_lasso(
-              metadata = metadata,
-              latent_counts = latent_counts
+            rbind(
+              cox_regression_lasso(metadata = metadata, latent_counts = latent_counts) %>%
+                pivot_longer(
+                  cols = c(c_index, ph, prop_pen),
+                  names_to = "test",
+                  values_to = "value"
+                ),
+
+              pc_res(metadata = metadata, latent_counts = latent_counts) %>%
+                pivot_longer(
+                  cols = everything(),
+                  names_to = "test",
+                  values_to = "value"
+                )
             ) %>%
               mutate(
                 cross = i,
                 pcnt = e,
                 act = t,
                 full_name = paste0(i, "_", e, "_", t)
-
-
               )
 
           })
@@ -93,11 +105,55 @@ results_cox <-
       })
 
   })
-results_cox %>%
-  group_by(cross, pcnt) %>%
-  slice_max(order_by = c_index, n = 1)
 
 
-results_cox %>%
-  group_by(cross, pcnt) %>%
-  slice_min(order_by = c_index, n = 1)
+results %>%
+  filter(test == "n_sig_pc_tr") %>%
+  slice_max(order_by = value, n = 10, with_ties = TRUE)
+
+
+latent_counts <-
+  read_parquet(paste0("./results/ae_matrix/conc_qn_20_ReLU_lat.parquet"))
+
+
+obj <- pc_obj(metadata = metadata, latent_counts = latent_counts)
+
+
+
+obj$pca_train$x %>%
+  as.data.frame() %>%
+  rownames_to_column("sampleID") %>%
+  left_join(metadata,
+            by = "sampleID") %>%
+  mutate(rnaseq = ifelse(sampleID %in% train_grid_rec[[2]], "YES", "NO"),
+         why = ifelse(PC1 < 0, "yes", "no")) %>%
+  ggplot(aes(x = PC1, y = PC2, colour =  PAM50)) +
+  geom_point()
+
+
+obj$pca_test$x %>%
+  as.data.frame() %>%
+  rownames_to_column("sampleID") %>%
+  left_join(metadata,
+            by = "sampleID") %>%
+  mutate(rnaseq = ifelse(sampleID %in% train_grid_rec[[2]], "YES", "NO"),
+         why = ifelse(PC1 < 0, "yes", "no")) %>%
+  ggplot(aes(x = PC2, y = PC4, colour =  PAM50)) +
+  geom_point()
+
+
+ggplot(
+  pca_train$x %>%
+    as.data.frame() %>%
+    rownames_to_column("sampleID") %>%
+    left_join(metadata, by = "sampleID") %>%
+    mutate(
+      rnaseq = ifelse(
+        sampleID %in% train_grid_rec[[2]],
+        "YES", "NO"
+      )
+    ),
+  aes(x = PC1, y = PC4, colour = rnaseq)
+) +
+  geom_point()
+

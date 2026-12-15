@@ -1,0 +1,11 @@
+name: crossPlatNorm_AE
+channels:
+  - conda-forge
+dependencies:
+  - python
+  - pytorch
+  - pandas
+  - numpy
+  - torchvision
+  - pyarrow
+prefix: /home/pabloj/miniforge3/envs/crossPlatNorm_AE

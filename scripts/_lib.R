@@ -616,6 +616,7 @@ cox_regression_lasso <-
       metadata %>%
       filter(split == "TEST")
 
+    n_latent <- ncol(latent_counts) - 1
 
     train_surv <-
       latent_counts %>%
@@ -649,8 +650,8 @@ cox_regression_lasso <-
 
 
     lr_mod <- proportional_hazards(
-      mixture = 0,
-      penalty = 0.1
+      mixture = 1,
+      penalty = 0.0001
     ) %>%
       set_engine("glmnet", cox.ties = "breslow")
 
@@ -691,7 +692,82 @@ cox_regression_lasso <-
 
     data.frame(
       c_index = c_results$concordance,
-      ph = min(ph_test$table[, colnames(ph_test$table) == "p"])
+      ph = min(ph_test$table[, colnames(ph_test$table) == "p"]),
+      prop_pen = length(active_genes) / n_latent
     )
 
   }
+
+
+pc_obj <-
+  function(metadata, latent_counts){
+    metadata_train <-
+      metadata %>%
+      filter(split == "TRAIN")
+
+    metadata_test <-
+      metadata %>%
+      filter(split == "TEST")
+
+    train_surv <-
+      latent_counts %>%
+      filter(sampleID %in% metadata_train$sampleID) %>%
+      column_to_rownames("sampleID")
+
+    test_surv <-
+      latent_counts %>%
+      filter(sampleID %in% metadata_test$sampleID) %>%
+      column_to_rownames("sampleID")
+
+    pca_train <- prcomp(train_surv)
+
+    pca_test <- predict(pca_train, newdata = test_surv)
+
+    return(list(pca_train = pca_train, pca_test = pca_test))
+
+  }
+
+pc_res <-
+  function(metadata, latent_counts) {
+
+    pca_obj <- pc_obj(metadata, latent_counts)
+
+    pca_train <- pca_obj$pca_train
+
+    pca_test <- pca_obj$pca_test
+
+    sig_pca_train <- sigPCA::sigPCA(train_surv)
+
+    total_var_train <- sum(apply(train_surv, 2, var))
+    total_var_test <- sum(apply(test_surv, 2, var))
+
+    var_explained <-
+      (pca_train$sdev^2) / total_var_train
+
+    cum_percent <- cumsum(var_explained) * 100
+
+    var_explained_test <-
+      apply(pca_test, 2, var) / total_var_test
+
+    cum_percent_test <- cumsum(var_explained_test) * 100
+
+    pc50_tr <- which(cum_percent >= 50)[1]
+    pc50_test <- which(cum_percent_test >= 50)[1]
+
+    if (is.na(pc50_tr)) pc50_tr <- NA_integer_
+    if (is.na(pc50_test)) pc50_test <- NA_integer_
+
+    data.frame(
+      n_sig_pc_tr = length(sig_pca_train$significant_components),
+
+      cumVar_PC1_train = cum_percent[1],
+      cumVar_PC1PC2_train = cum_percent[2],
+
+      cumVar_PC1_test = var_explained_test[1] * 100,
+      cumVar_PC1PC2_test = sum(var_explained_test[1:2]) * 100,
+
+      pc50_tr = pc50_tr,
+      pc50_test = pc50_test
+    )
+  }
+
