@@ -31,7 +31,7 @@ cross_norm_meth <-
 
 #pcnt <- seq(0, 100, 10)
 
-pcnt <- seq(0, 50, 10)
+pcnt <- seq(0, 20, 10)
 
 
 # act_func <- c("GELU", "ReLU", "TanH")
@@ -84,14 +84,16 @@ results <-
                   cols = c(c_index, ph, prop_pen),
                   names_to = "test",
                   values_to = "value"
-                ),
+                )  %>%
+                mutate(overall = "Cox"),
 
               pc_res(metadata = metadata, latent_counts = latent_counts) %>%
                 pivot_longer(
                   cols = everything(),
                   names_to = "test",
                   values_to = "value"
-                )
+                ) %>%
+                mutate(overall = "PCA")
             ) %>%
               mutate(
                 cross = i,
@@ -108,12 +110,15 @@ results <-
 
 
 results %>%
-  filter(test == "n_sig_pc_tr") %>%
+  filter(test == "c_index")
+
+results %>%
+  filter(test == "cumVar_PC1PC2_test") %>%
   slice_max(order_by = value, n = 10, with_ties = TRUE)
 
 
 latent_counts <-
-  read_parquet(paste0("./results/ae_matrix/conc_qn_20_ReLU_lat.parquet"))
+  read_parquet(paste0("./results/ae_matrix/conc_npn_20_ReLU_lat.parquet"))
 
 
 obj <- pc_obj(metadata = metadata, latent_counts = latent_counts)
@@ -128,22 +133,22 @@ obj$pca_train$x %>%
   mutate(rnaseq = ifelse(sampleID %in% train_grid_rec[[2]], "YES", "NO"),
          why = ifelse(PC1 < 0, "yes", "no")) %>%
   ggplot(aes(x = PC1, y = PC2, colour =  PAM50)) +
-  geom_point()
+  geom_jitter()
 
 
-obj$pca_test$x %>%
+obj$pca_test %>%
   as.data.frame() %>%
   rownames_to_column("sampleID") %>%
   left_join(metadata,
             by = "sampleID") %>%
   mutate(rnaseq = ifelse(sampleID %in% train_grid_rec[[2]], "YES", "NO"),
          why = ifelse(PC1 < 0, "yes", "no")) %>%
-  ggplot(aes(x = PC2, y = PC4, colour =  PAM50)) +
-  geom_point()
+  ggplot(aes(x = PC1, y = PC2, colour =  PAM50)) +
+  geom_jitter()
 
 
 ggplot(
-  pca_train$x %>%
+  obj$pca_train$x %>%
     as.data.frame() %>%
     rownames_to_column("sampleID") %>%
     left_join(metadata, by = "sampleID") %>%
@@ -153,7 +158,7 @@ ggplot(
         "YES", "NO"
       )
     ),
-  aes(x = PC1, y = PC4, colour = rnaseq)
+  aes(x = PC1, y = PC2, colour = rnaseq)
 ) +
-  geom_point()
+  geom_jitter()
 
