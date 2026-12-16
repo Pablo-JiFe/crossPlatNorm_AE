@@ -120,7 +120,7 @@ library(data.table)
 
 npn_transform <- function(obj) {
   obj_matrix <- obj %>%
-    as..frame() %>%
+    as.data.frame() %>%
     column_to_rownames("gene_name") %>%
     as.matrix()
 
@@ -142,7 +142,7 @@ z_score <-
 
 
     scaled <- apply(obj %>%
-                      as..frame() %>%
+                      as.data.frame() %>%
                       column_to_rownames("gene_name"), 2, function(i) {
                         (i - mean_gene) / sd_gene
                       })
@@ -185,7 +185,7 @@ single_qn <-
 
 
     obj_matrix <- as.matrix(obj %>%
-                              as..frame() %>%
+                              as.data.frame() %>%
                               column_to_rownames("gene_name"))
 
 
@@ -255,7 +255,7 @@ leave_single <-
 
     obj <-
       obj %>%
-      as..frame() %>%
+      as.data.frame() %>%
       column_to_rownames("gene_name")
 
     print("leave_single ended")
@@ -280,7 +280,7 @@ z_score_single <-
 
     obj <-
       obj %>%
-      as..frame()
+      as.data.frame()
 
     sc_obj <-
       z_score(obj)
@@ -307,7 +307,7 @@ conc_sets <-
     conc <-
       microarray %>%
       left_join(rna, by = "gene_name") %>%
-      as..frame() %>%
+      as.data.frame() %>%
       column_to_rownames("gene_name")
 
     return(conc)
@@ -338,14 +338,14 @@ double_qn <-
       )
 
     rna_matrix <- as.matrix(rna %>%
-                              as..frame() %>%
+                              as.data.frame() %>%
                               column_to_rownames("gene_name"))
 
-    if (all(rownames(as..frame(rna_matrix)) == rownames(as..frame(reference)))) {
+    if (all(rownames(as.data.frame(rna_matrix)) == rownames(as.data.frame(reference)))) {
       print("Genes in same order")
     } else{
-      rna_matrix <- as..frame(rna_matrix)
-      rna_matrix <- rna_matrix[match(rownames(as..frame(reference)), rownames(rna_matrix)), ]
+      rna_matrix <- as.data.frame(rna_matrix)
+      rna_matrix <- rna_matrix[match(rownames(as.data.frame(reference)), rownames(rna_matrix)), ]
       rna_matrix <- as.matrix(rna_matrix)
     }
 
@@ -358,23 +358,23 @@ double_qn <-
     if (is_null(test)) {
       qn_normalized <-
         QN_rna_matrix %>%
-        as..frame() %>%
+        as.data.frame() %>%
         rownames_to_column("gene_name") %>%
         left_join(reference %>%
-                    as..frame() %>%
+                    as.data.frame() %>%
                     rownames_to_column("gene_name"),
                   by = "gene_name")  %>%
-        as..frame() %>%
+        as.data.frame() %>%
         column_to_rownames("gene_name")
 
     } else{
       qn_normalized <-
         QN_rna_matrix %>%
-        as..frame() %>%
+        as.data.frame() %>%
         rownames_to_column("gene_name") %>%
         left_join(test %>%
-                    as..frame(), by = "gene_name") %>%
-        as..frame() %>%
+                    as.data.frame(), by = "gene_name") %>%
+        as.data.frame() %>%
         column_to_rownames("gene_name")
     }
 
@@ -410,8 +410,8 @@ tdm_double <-
     if (all(rna$gene == microarray$gene)) {
       print("Genes in same order")
     } else{
-      rna <- as..frame(rna)
-      rna <- rna[match(rownames(as..frame(microarray)), rownames(rna)), ]
+      rna <- as.data.frame(rna)
+      rna <- rna[match(rownames(as.data.frame(microarray)), rownames(rna)), ]
       rna <- as.matrix(rna)
     }
 
@@ -435,14 +435,14 @@ tdm_double <-
       tdm_comp <-
         microarray %>%
         left_join(tdm_obj, by = "gene") %>%
-        as..frame() %>%
+        as.data.frame() %>%
         column_to_rownames("gene")
     } else{
       tdm_comp <-
         test %>%
         dplyr::rename("gene" = "gene_name") %>%
         left_join(tdm_obj, by = "gene") %>%
-        as..frame() %>%
+        as.data.frame() %>%
         column_to_rownames("gene")
     }
 
@@ -471,11 +471,11 @@ npn_double <-
     }
 
     npn_rna <- npn_transform(rna) %>%
-      as..frame() %>%
+      as.data.frame() %>%
       rownames_to_column("gene_name")
 
     npn_microarray <- npn_transform(microarray) %>%
-      as..frame() %>%
+      as.data.frame() %>%
       rownames_to_column("gene_name")
 
     npn <- conc_sets(
@@ -506,12 +506,12 @@ z_score_double <-
 
     z_rna <-
       z_score(rna) %>%
-      as..frame() %>%
+      as.data.frame() %>%
       rownames_to_column("gene_name")
 
     z_microarray <-
       z_score(microarray) %>%
-      as..frame() %>%
+      as.data.frame() %>%
       rownames_to_column("gene_name")
 
     if (is_null(test)) {
