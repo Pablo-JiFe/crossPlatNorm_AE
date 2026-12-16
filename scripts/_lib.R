@@ -9,7 +9,7 @@
 delet_dup_gen <- function(obj,
                           gene_col = "",
                           row_names = FALSE) {
-  if (!is.data.frame(obj)) {
+  if (!is..frame(obj)) {
     stop("Object required to be data frame or tibble")
   }
 
@@ -51,8 +51,8 @@ delet_dup_gen <- function(obj,
 
 
 dedupl_patients <-
-  function(obj){
-    if (!is.data.frame(obj)) {
+  function(obj) {
+    if (!is..frame(obj)) {
       stop("Object required to be data frame or tibble")
     }
 
@@ -66,9 +66,9 @@ dedupl_patients <-
 
     no_dup_pt <- length(names(obj)[substr(colnames(obj), 1, 15) %in% names(obj2)[duplicated(names(obj2))]])
 
-    if(no_dup_pt == 0){
+    if (no_dup_pt == 0) {
       stop("No duplicated patients")
-    }else{
+    } else{
       paste("Number of duplicated patients: ", print(no_dup_pt))
     }
 
@@ -76,13 +76,13 @@ dedupl_patients <-
 
     # 1.5.5.2 Calculate variance
 
-    sample_variance <- apply(obj2[,!colnames(obj2) %in% "gene_name"], 2, var, na.rm = TRUE)
+    sample_variance <- apply(obj2[, !colnames(obj2) %in% "gene_name"], 2, var, na.rm = TRUE)
 
     # 1.5.5.3 Match variance with the names
 
     df <- data.frame(
       sample = colnames(obj2)[!colnames(obj2) %in% "gene_name"],
-      equivalent = colnames(obj[,!colnames(obj) %in% "gene_name"]),
+      equivalent = colnames(obj[, !colnames(obj) %in% "gene_name"]),
       variance = sample_variance # column with the variance
     )
 
@@ -119,17 +119,12 @@ library(data.table)
 
 
 npn_transform <- function(obj) {
-
-
   obj_matrix <- obj %>%
-    as.data.frame() %>%
+    as..frame() %>%
     column_to_rownames("gene_name") %>%
     as.matrix()
 
-  npn_matrix <- huge.npn(
-    t(obj_matrix),
-    npn.func = "shrinkage"
-  )
+  npn_matrix <- huge.npn(t(obj_matrix), npn.func = "shrinkage")
 
   npn_matrix <- t(npn_matrix)
   dimnames(npn_matrix) <- dimnames(obj_matrix)
@@ -139,20 +134,18 @@ npn_transform <- function(obj) {
 
 
 z_score <-
-  function(
-    obj
-  ){
-
-
+  function(obj) {
     mean_gene <-
-      rowMeans(obj[,!colnames(obj)%in%"gene_name"])
+      rowMeans(obj[, !colnames(obj) %in% "gene_name"])
     sd_gene <-
-      apply(obj[,!colnames(obj)%in%"gene_name"], 1, sd, na.rm = TRUE)
+      apply(obj[, !colnames(obj) %in% "gene_name"], 1, sd, na.rm = TRUE)
 
 
     scaled <- apply(obj %>%
-                      as.data.frame() %>%
-                      column_to_rownames("gene_name"), 2, function(i){(i - mean_gene) / sd_gene})
+                      as..frame() %>%
+                      column_to_rownames("gene_name"), 2, function(i) {
+                        (i - mean_gene) / sd_gene
+                      })
     print("z_score ended")
     return(scaled)
 
@@ -161,17 +154,19 @@ z_score <-
 #---------------------------------- Single database --------------------------------#
 
 single_qn <-
-  function(rna, microarray, test_id, ref = FALSE, test = NULL){
-
-    if (is.null(test)| ref) {
+  function(rna,
+           microarray,
+           test_id,
+           ref = FALSE,
+           test = NULL) {
+    if (is.null(test) | ref) {
       if (ncol(rna) == 1 | ref) {
         obj <- microarray
       } else if (ncol(microarray) == 1) {
         obj <- rna
       }
 
-    }else{
-
+    } else{
       if (ncol(rna) == 1 | ref) {
         obj <- test
       } else if (ncol(microarray) == 1) {
@@ -190,7 +185,7 @@ single_qn <-
 
 
     obj_matrix <- as.matrix(obj %>%
-                              as.data.frame() %>%
+                              as..frame() %>%
                               column_to_rownames("gene_name"))
 
 
@@ -201,7 +196,7 @@ single_qn <-
     if (all(dim(QN_matrix) == dim(obj_matrix))) {
       print("single_qn ended")
       return(QN_matrix)
-    }else{
+    } else{
       stop("Different dimension between output and input")
     }
 
@@ -211,17 +206,16 @@ single_qn <-
 
 
 npn_single <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(ncol(rna) == 1){
+  function(rna, microarray, test_id, test = NULL) {
+    if (ncol(rna) == 1) {
       obj <- microarray
-    }else if(ncol(microarray) == 1){
+    } else if (ncol(microarray) == 1) {
       obj <- rna
     }
 
-    if(any(colnames(obj) %in% test_id) & is_null(test)){
+    if (any(colnames(obj) %in% test_id) & is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       "No leakage"
     }
 
@@ -235,17 +229,15 @@ npn_single <-
 
 
 leave_single <-
-  function(rna, microarray, test_id, test = NULL){
-
+  function(rna, microarray, test_id, test = NULL) {
     if (is.null(test)) {
-      if(ncol(rna) == 1){
+      if (ncol(rna) == 1) {
         obj <- microarray
-      }else if(ncol(microarray) == 1){
+      } else if (ncol(microarray) == 1) {
         obj <- rna
       }
 
-    }else{
-
+    } else{
       if (ncol(rna) == 1) {
         obj <- test
       } else if (ncol(microarray) == 1) {
@@ -263,7 +255,7 @@ leave_single <-
 
     obj <-
       obj %>%
-      as.data.frame() %>%
+      as..frame() %>%
       column_to_rownames("gene_name")
 
     print("leave_single ended")
@@ -273,23 +265,22 @@ leave_single <-
 
 
 z_score_single <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(ncol(rna) == 1){
+  function(rna, microarray, test_id, test = NULL) {
+    if (ncol(rna) == 1) {
       obj <- microarray
-    }else if(ncol(microarray) == 1){
+    } else if (ncol(microarray) == 1) {
       obj <- rna
     }
 
-    if(any(colnames(obj) %in% test_id) & is_null(test)){
+    if (any(colnames(obj) %in% test_id) & is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       "No leakage"
     }
 
     obj <-
       obj %>%
-      as.data.frame()
+      as..frame()
 
     sc_obj <-
       z_score(obj)
@@ -302,24 +293,21 @@ z_score_single <-
 #---------------------------------- Double database --------------------------------#
 
 conc_sets <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
-       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+  function(rna, microarray, test_id, test = NULL) {
+    if (any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])) {
       stop("Some patients are shared between RNA and microarray sets")
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+    } else if (any(c(colnames(rna), colnames(microarray)) %in% test_id) &
+               is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       print("Different RNA and Microarray patients")
     }
 
     conc <-
       microarray %>%
-      left_join(
-        rna,
-        by = "gene_name"
-      ) %>%
-      as.data.frame() %>%
+      left_join(rna, by = "gene_name") %>%
+      as..frame() %>%
       column_to_rownames("gene_name")
 
     return(conc)
@@ -329,83 +317,82 @@ conc_sets <-
 
 
 double_qn <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
-       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+  function(rna, microarray, test_id, test = NULL) {
+    if (any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])) {
       stop("Some patients are shared between RNA and microarray sets")
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+    } else if (any(c(colnames(rna), colnames(microarray)) %in% test_id) &
+               is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       print("Different RNA and Microarray patients")
     }
 
     reference <-
-      single_qn(rna = rna, microarray = microarray, test_id = test_id, ref = TRUE, test = test)
+      single_qn(
+        rna = rna,
+        microarray = microarray,
+        test_id = test_id,
+        ref = TRUE,
+        test = test
+      )
 
     rna_matrix <- as.matrix(rna %>%
-                              as.data.frame() %>%
+                              as..frame() %>%
                               column_to_rownames("gene_name"))
 
-    if(all(rownames(as.data.frame(rna_matrix)) == rownames(as.data.frame(reference)))){
+    if (all(rownames(as..frame(rna_matrix)) == rownames(as..frame(reference)))) {
       print("Genes in same order")
-    }else{
-      rna_matrix <- as.data.frame(rna_matrix)
-      rna_matrix <- rna_matrix[match(rownames(as.data.frame(reference)), rownames(rna_matrix)),]
+    } else{
+      rna_matrix <- as..frame(rna_matrix)
+      rna_matrix <- rna_matrix[match(rownames(as..frame(reference)), rownames(rna_matrix)), ]
       rna_matrix <- as.matrix(rna_matrix)
     }
 
 
-    reference_vec <- (reference[, colSums(is.na(reference)) == 0, drop = FALSE])[,1]
+    reference_vec <- (reference[, colSums(is.na(reference)) == 0, drop = FALSE])[, 1]
 
     QN_rna_matrix <- preprocessCore::normalize.quantiles.use.target(x = rna_matrix, target = reference_vec)
     dimnames(QN_rna_matrix) <- dimnames(rna_matrix)
 
-    if(is_null(test)){
-
+    if (is_null(test)) {
       qn_normalized <-
         QN_rna_matrix %>%
-        as.data.frame() %>%
+        as..frame() %>%
         rownames_to_column("gene_name") %>%
-        left_join(
-          reference %>%
-            as.data.frame() %>%
-            rownames_to_column("gene_name"),
-          by = "gene_name"
-        )  %>%
-        as.data.frame() %>%
+        left_join(reference %>%
+                    as..frame() %>%
+                    rownames_to_column("gene_name"),
+                  by = "gene_name")  %>%
+        as..frame() %>%
         column_to_rownames("gene_name")
 
-    }else{
-
+    } else{
       qn_normalized <-
         QN_rna_matrix %>%
-        as.data.frame() %>%
+        as..frame() %>%
         rownames_to_column("gene_name") %>%
-        left_join(
-          test %>%
-            as.data.frame(),
-          by = "gene_name"
-        ) %>%
-        as.data.frame() %>%
+        left_join(test %>%
+                    as..frame(), by = "gene_name") %>%
+        as..frame() %>%
         column_to_rownames("gene_name")
     }
 
-      print("double_qn ended")
-      return(qn_normalized)
+    print("double_qn ended")
+    return(qn_normalized)
 
 
   }
 
 tdm_double <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
-       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+  function(rna, microarray, test_id, test = NULL) {
+    if (any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])) {
       stop("Some patients are shared between RNA and microarray sets")
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+    } else if (any(c(colnames(rna), colnames(microarray)) %in% test_id) &
+               is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       print("Different RNA and Microarray patients")
     }
 
@@ -420,18 +407,19 @@ tdm_double <-
       dplyr::rename("gene" = "gene_name")
 
 
-    if(all(rna$gene == microarray$gene)){
+    if (all(rna$gene == microarray$gene)) {
       print("Genes in same order")
-    }else{
-      rna <- as.data.frame(rna)
-      rna <- rna[match(rownames(as.data.frame(microarray)), rownames(rna)),]
+    } else{
+      rna <- as..frame(rna)
+      rna <- rna[match(rownames(as..frame(microarray)), rownames(rna)), ]
       rna <- as.matrix(rna)
     }
 
-    rna <- data.table::as.data.table(rna)
-    microarray <- data.table::as.data.table(microarray)
+    rna <- data.table::as..table(rna)
+    microarray <- data.table::as..table(microarray)
 
-    stopifnot(data.table::is.data.table(rna), data.table::is.data.table(microarray))
+    stopifnot(data.table::is..table(rna),
+              data.table::is..table(microarray))
 
     tdm_obj <- tdm_transform(
       target_data = rna,
@@ -443,24 +431,18 @@ tdm_double <-
     )
 
 
-    if(is_null(test)){
+    if (is_null(test)) {
       tdm_comp <-
         microarray %>%
-        left_join(
-          tdm_obj,
-          by = "gene"
-        ) %>%
-        as.data.frame() %>%
+        left_join(tdm_obj, by = "gene") %>%
+        as..frame() %>%
         column_to_rownames("gene")
-    }else{
+    } else{
       tdm_comp <-
         test %>%
         dplyr::rename("gene" = "gene_name") %>%
-        left_join(
-          tdm_obj,
-          by = "gene"
-        ) %>%
-        as.data.frame() %>%
+        left_join(tdm_obj, by = "gene") %>%
+        as..frame() %>%
         column_to_rownames("gene")
     }
 
@@ -474,29 +456,26 @@ tdm_double <-
 
 
 npn_double <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
-       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
-
+  function(rna, microarray, test_id, test = NULL) {
+    if (any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])) {
       stop("Some patients are shared between RNA and microarray sets")
 
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
-
+    } else if (any(c(colnames(rna), colnames(microarray)) %in% test_id) &
+               is_null(test)) {
       stop("Leakage from test data")
 
-    }else{
-
+    } else{
       print("Different RNA and Microarray patients")
 
     }
 
     npn_rna <- npn_transform(rna) %>%
-      as.data.frame() %>%
+      as..frame() %>%
       rownames_to_column("gene_name")
 
     npn_microarray <- npn_transform(microarray) %>%
-      as.data.frame() %>%
+      as..frame() %>%
       rownames_to_column("gene_name")
 
     npn <- conc_sets(
@@ -514,30 +493,30 @@ npn_double <-
 
 
 z_score_double <-
-  function(rna, microarray, test_id, test = NULL){
-
-    if(any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
-       any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])){
+  function(rna, microarray, test_id, test = NULL) {
+    if (any(colnames(rna)[!colnames(rna) %in% "gene_name"] %in% colnames(microarray)[!colnames(microarray) %in% "gene_name"]) |
+        any(colnames(microarray)[!colnames(microarray) %in% "gene_name"] %in% colnames(rna)[!colnames(rna) %in% "gene_name"])) {
       stop("Some patients are shared between RNA and microarray sets")
-    }else if(any(c(colnames(rna), colnames(microarray)) %in% test_id) & is_null(test)){
+    } else if (any(c(colnames(rna), colnames(microarray)) %in% test_id) &
+               is_null(test)) {
       stop("Leakage from test data")
-    }else{
+    } else{
       print("Different RNA and Microarray patients")
     }
 
     z_rna <-
       z_score(rna) %>%
-      as.data.frame() %>%
+      as..frame() %>%
       rownames_to_column("gene_name")
 
     z_microarray <-
       z_score(microarray) %>%
-      as.data.frame() %>%
+      as..frame() %>%
       rownames_to_column("gene_name")
 
-    if(is_null(test)){
+    if (is_null(test)) {
       conc <- conc_sets(z_rna, z_microarray, test_id, test = NULL)
-    }else{
+    } else{
       conc <- conc_sets(z_rna, z_microarray, test_id, test = TRUE)
     }
 
@@ -555,7 +534,7 @@ z_score_double <-
 
 wassers <- function(full_com, norm, cross_norm, pcnt) {
   stopifnot(
-    is.data.frame(full_com),
+    is..frame(full_com),
     is.character(norm),
     length(norm) > 0,
     is.character(cross_norm),
@@ -606,7 +585,8 @@ wassers <- function(full_com, norm, cross_norm, pcnt) {
 
 
 cox_regression_lasso <-
-  function(metadata, latent_counts){
+  function(metadata, latent_counts) {
+    print("Cox_regressiom")
 
     metadata_train <-
       metadata %>%
@@ -620,9 +600,9 @@ cox_regression_lasso <-
 
     train_surv <-
       latent_counts %>%
-      left_join(metadata_train %>%
-                  dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
-                by = "sampleID") %>%
+      right_join(metadata_train %>%
+                   dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
+                 by = "sampleID") %>%
       column_to_rownames("sampleID") %>%
       drop_na(SURVIVAL_MON)
 
@@ -633,26 +613,23 @@ cox_regression_lasso <-
 
     test_surv <-
       latent_counts %>%
-      left_join(metadata_test %>%
-                  dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
-                by = "sampleID") %>%
-      column_to_rownames("sampleID")
+      right_join(metadata_test %>%
+                   dplyr::select(SURVIVAL, SURVIVAL_MON, sampleID),
+                 by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(SURVIVAL_MON)
 
 
     test_surv$surv_obj <- Surv(test_surv$SURVIVAL_MON, test_surv$SURVIVAL)
 
+    stopifnot(nrow(train_surv) == sum(metadata$split[!is.na(metadata$SURVIVAL_MON)] == "TRAIN"))
+    stopifnot(nrow(test_surv) == sum(metadata$split[!is.na(metadata$SURVIVAL_MON)] == "TEST"))
 
     lr_rec <-
-      recipe(surv_obj ~ . ,data = train_surv) %>%
-      update_role(SURVIVAL, SURVIVAL_MON, new_role = "Result") %>%
-      step_zv(all_predictors()) %>%
-      step_nzv(all_predictors())
+      recipe(surv_obj ~ . , data = train_surv) %>%
+      update_role(SURVIVAL, SURVIVAL_MON, new_role = "Result")
 
-
-    lr_mod <- proportional_hazards(
-      mixture = 1,
-      penalty = 0.0001
-    ) %>%
+    lr_mod <- proportional_hazards(mixture = tune(), penalty = tune()) %>%
       set_engine("glmnet", cox.ties = "breslow")
 
 
@@ -660,47 +637,74 @@ cox_regression_lasso <-
       add_model(lr_mod) %>%
       add_recipe(lr_rec)
 
+    set.seed(123)
 
-    final_fit <- fit(lr_wf, data = train_surv)
+
+    folds <- vfold_cv(train_surv, v = 10, strata = SURVIVAL)
+
+
+    grid <- grid_regular(penalty(range = c(-4, 1)), mixture(range = c(0, 1)), levels = 10)
+
+    res_ml <- tune_grid(
+      lr_wf,
+      resamples = folds,
+      grid = grid,
+      metrics = metric_set(concordance_survival),
+      control = control_grid(save_pred = TRUE)
+    )
+
+
+    best_params <- select_best(res_ml, metric = "concordance_survival")
+
+    final_wf <- finalize_workflow(lr_wf, best_params)
+
+    final_fit <- fit(final_wf, data = train_surv)
 
 
     coef_tbl <- tidy(final_fit) %>%
       filter(estimate != 0) %>%
       arrange(desc(abs(estimate)))
 
+    if (nrow(coef_tbl) == 0) {
+      data.frame(c_index = 0,
+                 ph = 0,
+                 prop_pen = 0)
+    } else{
+      st_pred <- predict(final_fit, new_data = test_surv, type = "linear_pred")
 
-    st_pred <- predict(final_fit, new_data = test_surv, type = "linear_pred")
-
-    c_results <- concordance(surv_obj ~ st_pred$.pred_linear_pred, data = test_surv, reverse = TRUE)
-
-
-    prepped_recipe <- extract_recipe(final_fit)
-    processed_train <- bake(prepped_recipe, new_data = train_surv)
-
-    active_genes <- coef_tbl %>%
-      filter(term != "penalty") %>%
-      pull(term)
+      c_results <- concordance(surv_obj ~ st_pred$.pred_linear_pred,
+                               data = test_surv,
+                               reverse = TRUE)
 
 
-    diag_formula <- as.formula(
-      paste("surv_obj ~", paste(active_genes, collapse = " + "))
-    )
+      prepped_recipe <- extract_recipe(final_fit)
+      processed_train <- bake(prepped_recipe, new_data = train_surv)
 
-    diag_model <- coxph(diag_formula, data = processed_train)
+      active_genes <- coef_tbl %>%
+        filter(term != "penalty") %>%
+        pull(term)
 
-    ph_test <- cox.zph(diag_model)
 
-    data.frame(
-      c_index = c_results$concordance,
-      ph = min(ph_test$table[, colnames(ph_test$table) == "p"]),
-      prop_pen = length(active_genes) / n_latent
-    )
+      diag_formula <- as.formula(paste("surv_obj ~", paste(active_genes, collapse = " + ")))
 
+      diag_model <- coxph(diag_formula, data = processed_train)
+
+      ph_test <- cox.zph(diag_model)
+
+      print("Cox_regressiomdone")
+
+      data.frame(
+        c_index = c_results$concordance,
+        ph = min(ph_test$table[, colnames(ph_test$table) == "p"]),
+        prop_pen = length(active_genes) / n_latent
+      )
+
+    }
   }
 
 
 pc_obj <-
-  function(metadata, latent_counts){
+  function(metadata, latent_counts) {
     metadata_train <-
       metadata %>%
       filter(split == "TRAIN")
@@ -719,16 +723,27 @@ pc_obj <-
       filter(sampleID %in% metadata_test$sampleID) %>%
       column_to_rownames("sampleID")
 
+    stopifnot(nrow(train_surv) == sum(metadata$split == "TRAIN"))
+    stopifnot(nrow(test_surv) == sum(metadata$split == "TEST"))
+
     pca_train <- prcomp(train_surv)
 
     pca_test <- predict(pca_train, newdata = test_surv)
 
-    return(list(pca_train = pca_train, pca_test = pca_test, train_surv = train_surv, test_surv = test_surv))
+    return(
+      list(
+        pca_train = pca_train,
+        pca_test = pca_test,
+        train_surv = train_surv,
+        test_surv = test_surv
+      )
+    )
 
   }
 
 pc_res <-
   function(metadata, latent_counts) {
+    print("PCA")
 
     pca_obj <- pc_obj(metadata, latent_counts)
 
@@ -739,6 +754,9 @@ pc_res <-
     train_surv <- pca_obj$train_surv
 
     test_surv <- pca_obj$test_surv
+
+    stopifnot(nrow(train_surv) == sum(metadata$split == "TRAIN"))
+    stopifnot(nrow(test_surv) == sum(metadata$split == "TEST"))
 
     sig_pca_train <- sigPCA::sigPCA(train_surv)
 
@@ -758,8 +776,12 @@ pc_res <-
     pc50_tr <- which(cum_percent >= 50)[1]
     pc50_test <- which(cum_percent_test >= 50)[1]
 
-    if (is.na(pc50_tr)) pc50_tr <- NA_integer_
-    if (is.na(pc50_test)) pc50_test <- NA_integer_
+    if (is.na(pc50_tr))
+      pc50_tr <- NA_integer_
+    if (is.na(pc50_test))
+      pc50_test <- NA_integer_
+
+    print("PCAdone")
 
     data.frame(
       n_sig_pc_tr = length(sig_pca_train$significant_components),
@@ -773,5 +795,216 @@ pc_res <-
       pc50_tr = pc50_tr,
       pc50_test = pc50_test
     )
+
   }
 
+svm <- function(metadata,
+                latent_counts,
+                cluster = "",
+                train_grid = NULL,
+                test_grid = NULL,
+                pcnt = "") {
+  stopifnot(is.character(cluster), length(cluster) == 1, nzchar(cluster))
+
+  print("SVM")
+
+  colname <- paste0('correct_', cluster)
+  overall <- paste0("SVM_", cluster)
+  print(overall)
+  print(colname)
+
+  if ((!is.null(train_grid)) &
+      (!is.null(test_grid)) & (pcnt == 0 | pcnt == 100)) {
+    print("here")
+
+    x <-
+      data_frame("{colname}" := NaN, youden_j = NaN, overall = overall)
+
+    return(x)
+
+  } else{
+    if (cluster == "ER_Status_nature2012") {
+      metadata <-
+        metadata %>%
+        filter(.data[[cluster]] %in% c("Positive", "Negative"))
+    } else if ((!is.null(train_grid)) & (!is.null(test_grid))) {
+      grid_idx <- (pcnt / 10) + 1
+      train_id <- train_grid[[grid_idx]]
+      test_id <- test_grid[[grid_idx]]
+      metadata <-
+        metadata %>%
+        mutate(rnaseq = ifelse(sampleID %in% c(train_id, test_id), "YES", "NO"))
+    }
+
+    metadata_train <- metadata %>%
+      filter(split == "TRAIN")
+
+    metadata_test <- metadata %>%
+      filter(split == "TEST")
+
+
+    train <- latent_counts %>%
+      right_join(metadata_train %>% dplyr::select(all_of(cluster), sampleID), by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(all_of(cluster)) %>%
+      mutate(across(all_of(cluster), as.factor))
+
+
+    test <- latent_counts %>%
+      right_join(metadata_test %>% dplyr::select(all_of(cluster), sampleID), by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(all_of(cluster)) %>%
+      mutate(across(all_of(cluster), as.factor))
+
+    stopifnot(nrow(train) == sum(metadata$split[!is.na(metadata[[cluster]])] == "TRAIN"))
+    stopifnot(nrow(test) == sum(metadata$split[!is.na(metadata[[cluster]])] == "TEST"))
+
+    set.seed(37)
+
+    folds <- vfold_cv(train, v = 3, strata = all_of(cluster))
+
+    fml <- reformulate(".", response = cluster)
+
+    if (cluster == "ER_Status_nature2012") {
+      recipe <- recipe(fml, data = train)
+    } else{
+      recipe <- recipe(fml, data = train) |>
+        step_downsample(all_of(cluster))
+    }
+
+
+    svm_mod <- svm_rbf(mode = "classification",
+                       cost = tune(),
+                       rbf_sigma = tune()) |>
+      set_engine("kernlab")
+
+    svm_wflow <- workflow() |>
+      add_model(svm_mod) |>
+      add_recipe(recipe)
+
+    svm_set <- extract_parameter_set_dials(svm_wflow)
+
+    set.seed(12)
+    search_res <- svm_wflow |>
+      tune_bayes(
+        resamples = folds,
+        param_info = svm_set,
+        initial = 5,
+        iter = 10,
+        metrics = metric_set(roc_auc),
+        control = control_bayes(no_improve = 5, verbose = TRUE)
+      )
+
+    best_params <- select_best(search_res, metric = "roc_auc")
+    final_wf <- finalize_workflow(svm_wflow, best_params)
+    final_fit <- fit(final_wf, data = train)
+
+    x <- augment(final_fit, test) %>%
+      mutate(corr = .pred_class == .data[[cluster]],
+             .pred_class = as.numeric(.pred_class))
+
+    sensit <- augment(final_fit, test) %>%
+      sens(truth = all_of(cluster), estimate = .pred_class)
+
+    specif <- augment(final_fit, test) %>%
+      spec(truth = all_of(cluster), estimate = .pred_class)
+
+    youden_j <- (sensit$.estimate + specif$.estimate) - 1
+
+
+    x %>%
+      summarise(correct = mean(corr),
+                overall = overall) %>%
+      mutate(youden_j = youden_j) %>%
+      dplyr::rename("{colname}" := correct)
+  }
+}
+
+
+
+random_forest <-
+  function(metadata, latent_counts) {
+    print("rand_forrest")
+
+    metadata <-
+      metadata %>%
+      mutate(SURVIVAL = factor(SURVIVAL))
+
+    metadata_train <-
+      metadata %>%
+      filter(split == "TRAIN")
+
+    metadata_test <-
+      metadata %>%
+      filter(split == "TEST")
+
+    n_latent <- ncol(latent_counts) - 1
+
+    train_surv <-
+      metadata_train %>%
+      dplyr::select(SURVIVAL, sampleID) %>%
+      left_join(latent_counts, by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(SURVIVAL)
+
+
+    test_surv <-
+      metadata_test %>%
+      dplyr::select(SURVIVAL, sampleID) %>%
+      left_join(latent_counts, by = "sampleID") %>%
+      column_to_rownames("sampleID") %>%
+      drop_na(SURVIVAL)
+
+    stopifnot(nrow(train_surv) == sum(metadata$split[!is.na(metadata$SURVIVAL)] == "TRAIN"))
+    stopifnot(nrow(test_surv) == sum(metadata$split[!is.na(metadata$SURVIVAL)] == "TEST"))
+
+    rf_rec <-
+      recipe(SURVIVAL ~ . , data = train_surv)
+
+    rf_mod <-
+      rand_forest(trees = 1000) %>%
+      set_engine("ranger") %>%
+      set_mode("classification")
+
+
+    rf_wf <- workflow() %>%
+      add_model(rf_mod) %>%
+      add_recipe(rf_rec)
+
+
+    # set.seed(123)
+    #
+    #
+    # folds <- vfold_cv(
+    #   train_surv,
+    #   v = 10,
+    #   strata = SURVIVAL
+    # )
+    #
+    # rf_fit_rs <-
+    #   rf_wf %>%
+    #   fit_resamples(folds)
+    #
+    # collect_metrics(rf_fit_rs)
+
+    final_fit <- fit(rf_wf, data = train_surv)
+
+    test_pred <-
+      predict(final_fit, test_surv) %>%
+      bind_cols(predict(final_fit, test_surv, type = "prob")) %>%
+      bind_cols(test_surv %>%
+                  select(SURVIVAL))
+
+    res <- test_pred %>%
+      mutate(.pred_class = as.numeric(.pred_class)) %>%
+      roc_auc(truth = SURVIVAL, .pred_class) %>%
+      bind_rows(test_pred %>%
+                  accuracy(truth = SURVIVAL, .pred_class)) %>%
+      select(.metric, .estimate) %>%
+      rename("test" = ".metric", "value" =  ".estimate")
+
+    print("rand_forrestdone")
+
+    return(res)
+
+  }

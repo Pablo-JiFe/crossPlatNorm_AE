@@ -253,9 +253,11 @@ refined_data <-
     HER2 = HER2_Final_Status_nature2012,
     MENO = menopause_status,
     HIST = histological_type,
-    INTCLUST = Integrated_Clusters_with_PAM50__nature2012
+    INTCLUST = Integrated_Clusters_with_PAM50__nature2012,
+    PAM50_sim = ifelse(substr(start = 1, stop = 3, PAM50) == "Lum", "Lum", PAM50)
   ) %>%
   filter(sampleID %in% colnames(rna_seq_shared))
+
 
 
 
