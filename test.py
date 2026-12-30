@@ -9,9 +9,9 @@ import random
 random.seed(37)
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-qn = ["qn", "npn", "tdmn", "z", "no"]
-ac_fun = [nn.GELU(), nn.ReLU(), nn.Tanh()]
-prcnt = list(range(0, 101, 10))
+qn = ["qn", "npn"]
+ac_fun = [nn.GELU(), nn.ReLU()]
+prcnt = list(range(0, 21, 10))
 
 for norm in qn:
     for pcnt in prcnt:
@@ -42,7 +42,7 @@ for norm in qn:
 
 
             class AutoEncoder(nn.Module):
-                def __init__(self, input_dim, latent_dim = 15):
+                def __init__(self, input_dim, latent_dim = 50):
                     super().__init__()
 
                     hidden_1 = input_dim // 6
@@ -89,9 +89,9 @@ for norm in qn:
                     return decode
 
             model = AutoEncoder(input_dim=counts_ten_train.shape[1]).to(device)
-            optimizer = optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-4)
+            optimizer = optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-3)
             criterion = nn.HuberLoss()
-            epochs = 3
+            epochs = 20
 
 
             def train_batch(batch, model, criterion, optimizer):

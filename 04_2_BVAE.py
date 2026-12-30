@@ -24,7 +24,10 @@ if torch.cuda.is_available():
 device = "cuda" if torch.cuda.is_available() else "cpu"
 norm_list = ["qn", "npn", "tdmn", "z", "no"]
 ac_fun = [nn.GELU(), nn.ReLU(), nn.Tanh()]
-prcnt = list(range(0, 101, 10))
+prcnt = [(x - 1) / (4 - 1) for x in range(1, 5)]
+prcnt = [round(x, 2) for x in prcnt]
+prcnt = [int(x) if x in (0.0, 1.0) else x for x in prcnt]
+
 
 os.makedirs("./results/ae_matrix", exist_ok=True)
 
@@ -122,19 +125,23 @@ def run_epoch(loader, model, optimizer=None, beta=1.0):
 
 for norm in norm_list:
     for pcnt in prcnt:
+        if pcnt in (0, 1):
+            dbl = "single"
+        else:
+            dbl = "double"
         for act_fun in ac_fun:
             act_name = str(act_fun)[:4]
             print(norm, pcnt, act_name)
 
             counts = pd.read_parquet(
-                f"./data/output_data/norm_df/train/train_{norm}_{pcnt}.parquet"
+                f"./data/output_data/norm_df/train/{norm}_{dbl}_{pcnt}_train.parquet"
             )
             counts.rename(counts["gene_name"], inplace=True)
             counts = counts.drop(columns=["gene_name"])
             counts_train = counts.T
 
             counts_test = pd.read_parquet(
-                f"./data/output_data/norm_df/test/test_{norm}_{pcnt}.parquet"
+                f"./data/output_data/norm_df/test/{norm}_{dbl}_{pcnt}_test.parquet"
             )
             counts_test.rename(counts_test["gene_name"], inplace=True)
             counts_test = counts_test.drop(columns=["gene_name"])

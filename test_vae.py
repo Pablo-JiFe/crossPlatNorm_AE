@@ -9,11 +9,12 @@ import random
 random.seed(37)
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-qn = ["qn", "npn"]
+norm = ["qn", "npn"]
 ac_fun = [nn.GELU(), nn.ReLU()]
-prcnt = list(range(0, 51, 10))
+prcnt = list(range(0, 21, 10))
 
-for norm in qn:
+
+for norm in norm:
     for pcnt in prcnt:
         for act_fun in ac_fun:
             print(norm, pcnt, str(act_fun)[0:4])    
@@ -42,47 +43,32 @@ for norm in qn:
 
 
             class VAE(nn.Module):
-                def __init__(self, input_dim, latent_dim = 50):
+                def __init__(self, input_dim, latent_dim = 15, hidden_deep = 500, hidden_sup = 2500):
                     super().__init__()
 
-                    hidden_1 = input_dim // 6
-                    hidden_2 = hidden_1 // 4
-                    hidden_3 = hidden_2 // 2
-                    hidden_4 = hidden_3 // 2
-
-                    
                     # Encoder
                     self.encoder = nn.Sequential(
-                    nn.Linear(input_dim, hidden_1) ,
-                    nn.LayerNorm(hidden_1),
+
+                    nn.Linear(input_dim, hidden_sup) ,
+                    nn.LayerNorm(hidden_sup),
                     nn.GELU(),
-                    nn.Linear(hidden_1, hidden_2),
-                    nn.LayerNorm(hidden_2),
+                    nn.Linear(hidden_sup, hidden_deep),
+                    nn.LayerNorm(hidden_deep),
                     nn.GELU(),
-                    nn.Linear(hidden_2, hidden_3),
-                    nn.LayerNorm(hidden_3),
-                    nn.GELU(),
-                    nn.Linear(hidden_3, hidden_4),
-                    nn.LayerNorm(hidden_4),
-                    nn.GELU()
+
                     )
-                    self.fc_mu = nn.Linear(hidden_4, latent_dim)
-                    self.fc_logvar = nn.Linear(hidden_4, latent_dim)
+                    self.fc_mu = nn.Linear(hidden_deep, latent_dim)
+                    self.fc_logvar = nn.Linear(hidden_deep, latent_dim)
+                    #Decoder
 
                     self.decoder = nn.Sequential(
-                    nn.Linear(latent_dim, hidden_4),
-                    nn.LayerNorm(hidden_4),
+                    nn.Linear(latent_dim, hidden_deep),
+                    nn.LayerNorm(hidden_deep),
                     nn.GELU(),
-                    nn.Linear(hidden_4, hidden_3),
-                    nn.LayerNorm(hidden_3),
+                    nn.Linear(hidden_deep, hidden_sup),
+                    nn.LayerNorm(hidden_sup),
                     nn.GELU(),
-                    nn.Linear(hidden_3, hidden_2),
-                    nn.LayerNorm(hidden_2),
-                    nn.GELU(),
-                    nn.Linear(hidden_2, hidden_1),
-                    nn.LayerNorm(hidden_1),
-                    nn.GELU(),
-                    nn.Linear(hidden_1, input_dim)
+                    nn.Linear(hidden_sup, input_dim)
                     )
 
                 def reparameterize(self, mu, logvar):

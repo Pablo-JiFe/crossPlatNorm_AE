@@ -9,7 +9,7 @@ import random
 random.seed(37)
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-qn = ["qn", "npn", "z", "no", "tdmn"]
+qn = ["qn", "npn", "tdmn", "z", "no"]
 ac_fun = [nn.GELU(), nn.ReLU(), nn.Tanh()]
 prcnt = list(range(0, 101, 10))
 

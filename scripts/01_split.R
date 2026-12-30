@@ -4,6 +4,7 @@ library(arrow)
 library(dplyr)
 library(tidyr)
 library(tibble)
+library(crossnoRm)
 
 
 rna_seq_shared            <- read_parquet("./data/output_data/rnaSeq_raw.parquet")
@@ -42,35 +43,11 @@ table(metadata_rec_test$SURVIVAL)
 intersect(train_rec_id, test_rec_id)
 
 
-# Train grid
-
 set.seed(123)
 
-train_grid_rec <-
-  lapply(1:11, function(i){
+train_grid <- train_grid_rec(n_grids = 4, train_ids = train_rec_id)
 
-  pcnt <- (i - 1) / 10
-
-  n_samp <- length(train_rec_id) * pcnt
-
-  sample(train_rec_id, size = n_samp)
-
-  }
-)
-
-set.seed(123)
-
-test_grid_rec <-
-  lapply(1:11, function(i){
-
-    pcnt <- (i - 1) / 10
-
-    n_samp <- length(test_rec_id) * pcnt
-
-    sample(test_rec_id, size = n_samp)
-
-  }
-  )
+test_grid <- test_grid_rec(n_grids = 4, test_ids = test_rec_id)
 
 
 metadata_tcga <-
@@ -81,8 +58,8 @@ metadata_tcga %>%
   count(split, SURVIVAL)
 
 readr::write_tsv(metadata_tcga, "./data/output_data/metadata.tsv")
-saveRDS(train_grid_rec, "./data/output_data/train_grid_rec.RDS")
-saveRDS(test_grid_rec, "./data/output_data/test_grid_rec.RDS")
+saveRDS(train_grid, "./data/output_data/train_grid_rec.RDS")
+saveRDS(test_grid, "./data/output_data/test_grid_rec.RDS")
 saveRDS(train_rec_id, "./data/output_data/train_rec_id.RDS")
 saveRDS(test_rec_id, "./data/output_data/test_rec_id.RDS")
 
